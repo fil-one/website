@@ -6,13 +6,15 @@
  * is fully synchronous and can't wait on a React.lazy() import's promise, so a
  * lazy route would always render its Suspense fallback instead of real content.
  * Every route's module is awaited once up front (warmUp), then rendered as a
- * plain, already-resolved component — full HTML, no fallback risk.
+ * plain, already-resolved component — full HTML, no fallback risk. The tree is
+ * still wrapped in RouteSuspense so the server HTML carries the same Suspense
+ * boundary the client hydrates against.
  */
 import type { ComponentType } from "react";
 import { renderToString } from "react-dom/server";
 import { StaticRouter } from "react-router-dom/server";
 import { Routes, Route } from "react-router-dom";
-import { AppShell } from "./App";
+import { AppShell, RouteSuspense } from "./App";
 import { routeDefs, notFoundLoad } from "./routes";
 
 // Re-exported so scripts/prerender.mjs can read the route list from the built
@@ -35,12 +37,14 @@ export async function render(url: string): Promise<string> {
   return renderToString(
     <AppShell>
       <StaticRouter location={url}>
-        <Routes>
-          {resolvedRoutes!.map(({ path, Component }) => (
-            <Route key={path} path={path} element={<Component />} />
-          ))}
-          <Route path="*" element={ResolvedNotFound ? <ResolvedNotFound /> : null} />
-        </Routes>
+        <RouteSuspense>
+          <Routes>
+            {resolvedRoutes!.map(({ path, Component }) => (
+              <Route key={path} path={path} element={<Component />} />
+            ))}
+            <Route path="*" element={ResolvedNotFound ? <ResolvedNotFound /> : null} />
+          </Routes>
+        </RouteSuspense>
       </StaticRouter>
     </AppShell>
   );
