@@ -1,30 +1,14 @@
-import type { BlogPost, BlogTag, CoverStyle, HubSpotBlogListResponse, HubSpotBlogPost } from "@/types/blog";
-
-/** Pages to walk when loading the index (the API caps each page at 100). */
-const MAX_PAGES = 10;
+import type { BlogPost, BlogPostMeta, BlogTag, CoverStyle } from "@/types/blog";
+import { getLoadedPostHtml, loadPostHtml, postMetas } from "@/lib/blogContent";
 
 const COVER_STYLES: CoverStyle[] = ["cyan", "violet", "lime"];
 
-export const stripHtml = (value = "") => value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-
-/**
- * Drop leading headings before flattening, so a post that opens with
- * <h2>Introduction</h2> doesn't get "Introduction" as the first word of its
- * excerpt. Headings are labels, not prose.
- */
-export const stripLeadingHeadings = (html = "") =>
-  html.replace(/^(?:\s*<h[1-6][^>]*>[\s\S]*?<\/h[1-6]>)+/i, "");
-
-export const truncateExcerpt = (value: string, maxLength = 220) => {
-  if (value.length <= maxLength) return value;
-  return `${value.slice(0, maxLength).replace(/\s+\S*$/, "").trim()}…`;
-};
-
-/** HubSpot slugs can be nested ("blog/my-post"); the site routes on the last segment. */
-export const localSlug = (slug: string) => {
-  const segments = slug.split("/").filter(Boolean);
-  return segments.at(-1) ?? slug;
-};
+/** "Product launches" → "product-launches", for the ?category= query param. */
+export const slugifyTag = (value = "") =>
+  value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
 
 /**
  * Deterministic fallback cover palette, so a post without a featured image keeps
@@ -36,28 +20,86 @@ export const coverStyleFor = (id: string): CoverStyle => {
   return COVER_STYLES[hash % COVER_STYLES.length];
 };
 
-export const mapHubSpotPost = (post: HubSpotBlogPost): BlogPost => ({
-  id: post.id,
-  slug: localSlug(post.slug),
-  title: post.name,
-  // metaDescription first: HubSpot's importer can put an entire article body in
-  // postSummary, and truncating 20k characters produces an arbitrary excerpt.
-  excerpt: truncateExcerpt(stripHtml(stripLeadingHeadings(post.metaDescription || post.postSummary || ""))),
-  content: post.postBody || "",
-  author: post.authorName || "Fil One Team",
-  publishedAt: post.publishDate || post.createdAt,
-  featuredImage: post.featuredImage || undefined,
-  featuredImageAlt: post.featuredImageAltText || post.name,
-  coverStyle: coverStyleFor(post.id),
-  tags: post.tags || [],
+/** One post as the pages use it. `content` is the rendered body, when loaded. */
+export const toBlogPost = (meta: BlogPostMeta, content = ""): BlogPost => ({
+  id: meta.id,
+  slug: meta.slug,
+  title: meta.title,
+  excerpt: meta.excerpt,
+  content,
+  author: meta.author || "Fil One Team",
+  publishedAt: meta.date,
+  featuredImage: meta.image,
+  featuredImageAlt: meta.imageAlt || meta.title,
+  coverStyle: coverStyleFor(meta.id),
+  tags: meta.tags.map((name) => {
+    const slug = slugifyTag(name);
+    return { id: slug, name, slug };
+  }),
 });
 
-/** Post date as displayed on the index and article pages; "" when unusable. */
+const byNewestFirst = (a: BlogPost, b: BlogPost) =>
+  new Date(b.publishedAt ?? 0).getTime() - new Date(a.publishedAt ?? 0).getTime();
+
+let allPosts: BlogPost[] | undefined;
+
+/**
+ * Every published post, newest first, without bodies. Synchronous: the metadata
+ * is bundled at build time, so the index renders (and prerenders) with its posts.
+ */
+export function getBlogPosts(): BlogPost[] {
+  allPosts ??= postMetas.map((meta) => toBlogPost(meta)).sort(byNewestFirst);
+  return allPosts;
+}
+
+/** One post's metadata by slug, without its body; undefined if there is none. */
+export function getBlogPost(slug: string): BlogPost | undefined {
+  return getBlogPosts().find((post) => post.slug === slug);
+}
+
+/** "/blog/egress-fees" → "egress-fees"; undefined for any other path. */
+export const articleSlugFromPath = (pathname: string): string | undefined => {
+  const match = pathname.match(/^\/blog\/([^/?#]+)\/?$/);
+  if (!match) return undefined;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Load an article's body ahead of rendering. The prerender awaits it so the
+ * static HTML carries the full article, and the client awaits it before
+ * hydrating so its first render matches that HTML.
+ */
+export async function preloadBlogPost(slug: string): Promise<void> {
+  if (postMetas.some((meta) => meta.slug === slug)) await loadPostHtml(slug);
+}
+
+/** An article's body if it has already been loaded, for a synchronous first render. */
+export const getLoadedBlogPostContent = (slug: string) => getLoadedPostHtml(slug);
+
+/** One post with its body, loading the body's chunk on demand. */
+export async function fetchBlogPostBySlug(slug: string): Promise<BlogPost | undefined> {
+  const meta = postMetas.find((item) => item.slug === slug);
+  if (!meta) return undefined;
+  const html = await loadPostHtml(slug);
+  return toBlogPost(meta, html ?? "");
+}
+
+/**
+ * Post date as displayed on the index and article pages; "" when unusable.
+ *
+ * Formatted in UTC: a frontmatter date like 2026-12-01 is UTC midnight, which in
+ * any time zone west of UTC would otherwise show as the day before. UTC also
+ * keeps the prerendered HTML (built in UTC) and the browser's render identical.
+ */
 export const formatPostDate = (date?: string) => {
   if (!date) return "";
   const parsed = new Date(date);
   if (Number.isNaN(parsed.getTime())) return "";
-  return new Intl.DateTimeFormat("en", { month: "long", day: "numeric", year: "numeric" }).format(parsed);
+  return new Intl.DateTimeFormat("en", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(parsed);
 };
 
 /** Category slug meaning "no filter" — the leading tab, as on Linear's blog. */
@@ -112,46 +154,4 @@ export function selectRelatedPosts(posts: BlogPost[], current: BlogPost, limit =
   const rest = others.filter((post) => !sameCategory.includes(post));
 
   return [...sameCategory, ...rest].slice(0, limit);
-}
-
-const byNewestFirst = (a: BlogPost, b: BlogPost) =>
-  new Date(b.publishedAt ?? 0).getTime() - new Date(a.publishedAt ?? 0).getTime();
-
-async function getJson<T>(url: string): Promise<T> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Blog API returned ${response.status}`);
-  return (await response.json()) as T;
-}
-
-/** Every published post, following the API's paging cursor. */
-export async function fetchBlogPosts(): Promise<BlogPost[]> {
-  const posts: BlogPost[] = [];
-  let after: string | undefined;
-
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const query = new URLSearchParams({ limit: "100" });
-    if (after) query.set("after", after);
-
-    const data = await getJson<HubSpotBlogListResponse>(`/api/blogs?${query}`);
-    posts.push(...(data.results || []).map(mapHubSpotPost));
-
-    after = data.paging?.next?.after;
-    if (!after) break;
-  }
-
-  return posts.sort(byNewestFirst);
-}
-
-/**
- * One published post by its local slug, body included. Resolved server-side, so
- * it works for every article rather than only those on the first page.
- */
-export async function fetchBlogPostBySlug(slug: string): Promise<BlogPost | undefined> {
-  const response = await fetch(`/api/blogs?slug=${encodeURIComponent(slug)}`);
-  if (response.status === 404) return undefined;
-  if (!response.ok) throw new Error(`Blog API returned ${response.status}`);
-
-  const data = (await response.json()) as HubSpotBlogListResponse;
-  const [post] = data.results || [];
-  return post ? mapHubSpotPost(post) : undefined;
 }

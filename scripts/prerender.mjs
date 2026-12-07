@@ -27,6 +27,7 @@ import {
   NOINDEX_ROBOTS,
   sitemapPaths,
 } from "./routeMeta.mjs";
+import { articleHead, buildRss, escapeHtml, jsonLdScript } from "./blogFeed.mjs";
 
 /** og:locale per <html lang>; mirrors OG_LOCALE in src/hooks/useSeo.ts. */
 const OG_LOCALE = { en: "en_US", es: "es_ES" };
@@ -181,7 +182,10 @@ async function prerender() {
 
   // ── 2. Import the SSR entry ──────────────────────────────────────────────
   const ssrEntry = pathToFileURL(resolve(SSR_OUT_DIR, "entry-server.js")).href;
-  const { render, routePaths } = await import(ssrEntry);
+  const { render, routePaths, blogArticles } = await import(ssrEntry);
+  // /blog/:slug is dynamic, so routePaths leaves it out; expand it here into
+  // one page per post in content/blog.
+  const ARTICLES = blogArticles();
 
   // Routes to prerender come straight from routes.tsx (routeDefs, re-exported
   // by entry-server as routePaths) — the single source of truth — so the
@@ -208,12 +212,43 @@ async function prerender() {
   // ── 4. Render each route ─────────────────────────────────────────────────
   console.log("Prerendering routes…");
 
+  // Every page's head values. ROUTE_META entries are site-authored and inserted
+  // as is; article values come from post frontmatter, so they're escaped.
+  const pageHead = (route) => {
+    const meta = ROUTE_META[route] ?? {};
+    const title = meta.title ?? ROUTE_META["/"].title;
+    const description = meta.description ?? ROUTE_META["/"].description;
+    return {
+      title,
+      description,
+      canonical: `${BASE_URL}${route === "/" ? "/" : route}`,
+      lang: meta.lang ?? "en",
+      jsonLd: (meta.jsonLd ?? []).map((schema) => `<script type="application/ld+json">${JSON.stringify(schema)}</script>`),
+    };
+  };
+  const articlePageHead = (article) => {
+    const head = articleHead(article, BASE_URL);
+    return {
+      title: escapeHtml(head.title),
+      description: escapeHtml(head.description),
+      canonical: escapeHtml(head.canonical),
+      lang: "en",
+      ogType: "article",
+      image: escapeHtml(head.image),
+      jsonLd: [jsonLdScript(head.jsonLd)],
+    };
+  };
+
+  const pages = [
+    ...ROUTES.map((route) => ({ route, head: pageHead(route) })),
+    ...ARTICLES.map((article) => ({ route: article.path, head: articlePageHead(article) })),
+  ];
+
   const failures = [];
-  for (const route of ROUTES) {
+  for (const { route, head } of pages) {
     try {
       const appHtml = await render(route);
-      const meta = ROUTE_META[route] ?? {};
-      const canonical = `${BASE_URL}${route === "/" ? "/" : route}`;
+      const { title, description, canonical, lang } = head;
 
       // Inject per-page title, description, and canonical into the template.
       // index.html ships with sensible defaults so non-prerendered loads (dev
@@ -221,9 +256,8 @@ async function prerender() {
       // here) still get real text — these regexes target the actual tags
       // directly rather than comment markers, which HTML doesn't hide inside
       // <title> or attribute values (they'd render as literal text).
-      const title = meta.title ?? ROUTE_META["/"].title;
-      const description = meta.description ?? ROUTE_META["/"].description;
-      const lang = meta.lang ?? "en";
+      // Replacements are functions so a "$" in a value (prices, post titles) is
+      // inserted literally instead of read as a replacement pattern.
       const ogLocale = OG_LOCALE[lang] ?? OG_LOCALE.en;
       const robotsTag = isNoindexRoute(route)
         ? `<meta name="robots" content="${NOINDEX_ROBOTS}" />`
@@ -236,38 +270,45 @@ async function prerender() {
         .join("\n    ");
 
       let html = template
-        .replace(/<html lang="[^"]*">/, `<html lang="${lang}">`)
-        .replace("<!--META_HREFLANG-->", hreflangTags)
-        .replace(/<title>[\s\S]*?<\/title>/, `<title>${title}</title>`)
+        .replace(/<html lang="[^"]*">/, () => `<html lang="${lang}">`)
+        .replace("<!--META_HREFLANG-->", () => hreflangTags)
+        .replace(/<title>[\s\S]*?<\/title>/, () => `<title>${title}</title>`)
         .replace(
           /<meta name="description" content="[^"]*"/,
-          `<meta name="description" content="${description}"`
+          () => `<meta name="description" content="${description}"`
         )
-        .replace(/<link rel="canonical" href="[^"]*"/, `<link rel="canonical" href="${canonical}"`)
-        .replace(/<meta property="og:title" content="[^"]*"/, `<meta property="og:title" content="${title}"`)
+        .replace(/<link rel="canonical" href="[^"]*"/, () => `<link rel="canonical" href="${canonical}"`)
+        .replace(/<meta property="og:title" content="[^"]*"/, () => `<meta property="og:title" content="${title}"`)
         .replace(
           /<meta property="og:description" content="[^"]*"/,
-          `<meta property="og:description" content="${description}"`
+          () => `<meta property="og:description" content="${description}"`
         )
-        .replace(/<meta property="og:url" content="[^"]*"/, `<meta property="og:url" content="${canonical}"`)
-        .replace(/<meta property="og:locale" content="[^"]*"/, `<meta property="og:locale" content="${ogLocale}"`)
-        .replace("<!--META_ROBOTS-->", robotsTag)
-        .replace(/<meta name="twitter:title" content="[^"]*"/, `<meta name="twitter:title" content="${title}"`)
+        .replace(/<meta property="og:url" content="[^"]*"/, () => `<meta property="og:url" content="${canonical}"`)
+        .replace(/<meta property="og:locale" content="[^"]*"/, () => `<meta property="og:locale" content="${ogLocale}"`)
+        .replace("<!--META_ROBOTS-->", () => robotsTag)
+        .replace(/<meta name="twitter:title" content="[^"]*"/, () => `<meta name="twitter:title" content="${title}"`)
         .replace(
           /<meta name="twitter:description" content="[^"]*"/,
-          `<meta name="twitter:description" content="${description}"`
+          () => `<meta name="twitter:description" content="${description}"`
         )
-        .replace('<div id="root"></div>', `<div id="root">${appHtml}</div>`);
+        .replace('<div id="root"></div>', () => `<div id="root">${appHtml}</div>`);
+
+      // Articles get their own share image and og:type. A template missing one of
+      // these tags would leave the homepage value on the article, so fail instead.
+      if (head.ogType || head.image) {
+        const articleTags = [
+          [/<meta property="og:type" content="[^"]*"/, `<meta property="og:type" content="${head.ogType}"`],
+          [/<meta property="og:image" content="[^"]*"/, `<meta property="og:image" content="${head.image}"`],
+          [/<meta name="twitter:image" content="[^"]*"/, `<meta name="twitter:image" content="${head.image}"`],
+        ];
+        for (const [pattern, tag] of articleTags) {
+          if (!pattern.test(html)) throw new Error(`index.html has no tag matching ${pattern}`);
+          html = html.replace(pattern, () => tag);
+        }
+      }
 
       // Inject JSON-LD structured data when defined for this route.
-      const schemas = meta.jsonLd ?? [];
-      const jsonLdTags = schemas
-        .map(
-          (schema) =>
-            `<script type="application/ld+json">${JSON.stringify(schema)}</script>`
-        )
-        .join("\n    ");
-      html = html.replace("<!--META_JSON_LD-->", jsonLdTags);
+      html = html.replace("<!--META_JSON_LD-->", () => head.jsonLd.join("\n    "));
 
       // "/" → dist/index.html, "/lp/agents" → dist/lp/agents/index.html
       const segments = route.split("/").filter(Boolean);
@@ -306,9 +347,18 @@ async function prerender() {
   // Generated (not hand-maintained) so it can never drift from routes.tsx.
   // noindex routes (/lp/*) are left out: a sitemap should only list pages we
   // want indexed.
-  const sitemapRoutes = sitemapPaths(ROUTES);
+  // Articles are listed with their publish date as lastmod.
+  const sitemapRoutes = [
+    ...sitemapPaths(ROUTES).map((route) => ({ route })),
+    ...ARTICLES.map((article) => ({ route: article.path, lastmod: article.date })),
+  ];
   writeFileSync(resolve(rootDir, "dist", "sitemap.xml"), buildSitemap(sitemapRoutes));
-  console.log(`  ✓ sitemap.xml (${sitemapRoutes.length} urls)`);
+  console.log(`  ✓ sitemap.xml (${sitemapRoutes.length} urls, ${ARTICLES.length} articles)`);
+
+  // ── 5b. RSS feed, from the same article list ─────────────────────────────
+  mkdirSync(resolve(rootDir, "dist", "blog"), { recursive: true });
+  writeFileSync(resolve(rootDir, "dist", "blog", "rss.xml"), buildRss(ARTICLES, { baseUrl: BASE_URL }));
+  console.log(`  ✓ blog/rss.xml (${Math.min(ARTICLES.length, 50)} items)`);
 
   // ── 6. Clean up SSR bundle ───────────────────────────────────────────────
   rmSync(SSR_OUT_DIR, { recursive: true, force: true });
@@ -324,12 +374,16 @@ async function prerender() {
   console.log("Prerendering complete.");
 }
 
-/** Build a sitemap.xml string from the route list (single source: routes.tsx). */
-function buildSitemap(routes) {
-  const urls = routes
-    .map((r) => {
-      const loc = `${BASE_URL}${r === "/" ? "/" : r}`;
-      return `  <url>\n    <loc>${loc}</loc>\n    <changefreq>weekly</changefreq>\n  </url>`;
+/**
+ * Build a sitemap.xml string from routes.tsx plus the blog's articles.
+ * Each entry is { route, lastmod? }.
+ */
+function buildSitemap(entries) {
+  const urls = entries
+    .map(({ route, lastmod }) => {
+      const loc = escapeHtml(`${BASE_URL}${route === "/" ? "/" : route}`);
+      const date = lastmod ? `\n    <lastmod>${lastmod.slice(0, 10)}</lastmod>` : "";
+      return `  <url>\n    <loc>${loc}</loc>${date}\n    <changefreq>weekly</changefreq>\n  </url>`;
     })
     .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;

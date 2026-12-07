@@ -1,5 +1,5 @@
 /**
- * Sanitiser for HubSpot article bodies before they go through
+ * Sanitiser for blog article bodies before they go through
  * dangerouslySetInnerHTML.
  *
  * Allowlist, not blocklist: anything not named here is either dropped (dangerous
@@ -77,14 +77,13 @@ const unwrap = (element: Element) => {
 };
 
 /**
- * Sanitise an article body for client-side rendering.
+ * Sanitise an article body for rendering.
  *
- * Client-only by design. Without a DOM this returns "" rather than raw HubSpot
- * HTML — emitting unsanitised markup would defeat the point — and logs, so a
- * future server-side caller sees why its content vanished instead of shipping a
- * silently empty article. `/blog/:slug` is not prerendered (`prerender: false`
- * in src/routes.tsx); its <head> is templated by api/blog-page.js and the body
- * renders in the browser, so nothing calls this on the server today.
+ * Needs a DOM: the browser's, or the jsdom window scripts/prerender.mjs installs
+ * before rendering, which is how prerendered articles get their bodies. Without
+ * one it returns "" rather than unsanitised HTML, and logs, so a new caller
+ * without a DOM sees why its content vanished instead of shipping a silently
+ * empty article.
  */
 export function sanitizeHtml(html: string): string {
   if (!html) return "";
