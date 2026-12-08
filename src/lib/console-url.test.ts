@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { consoleOrigin, consoleUrl, signupUrl } from "./console-url";
+import { consoleOrigin, consoleUrl, signupUrl, syncConsoleLinks } from "./console-url";
 
 /**
  * jsdom's window.location.hostname is read-only, so each case swaps in a stub and
@@ -65,5 +65,45 @@ describe("console-url", () => {
     expect(signupUrl()).toBe("https://app.filone.ai/login?screen_hint=signup");
     servedFrom("www.filone.com");
     expect(signupUrl()).toBe("https://app.filone.com/login?screen_hint=signup");
+  });
+
+  describe("syncConsoleLinks", () => {
+    const linksIn = (html: string) => {
+      const root = document.createElement("div");
+      root.innerHTML = html;
+      syncConsoleLinks(root);
+      return [...root.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    };
+    const PRERENDERED = `
+      <a href="https://app.filone.com">app</a>
+      <a href="https://app.filone.com/login">log in</a>
+      <a href="https://app.filone.com/login?screen_hint=signup">sign up</a>
+      <a href="https://app.filone.com.example.com/x">lookalike</a>
+      <a href="https://docs.filone.com">docs</a>
+      <a href="/pricing">pricing</a>`;
+
+    it("moves prerendered console links to the alias console on the alias", () => {
+      servedFrom("filone.ai");
+      expect(linksIn(PRERENDERED)).toEqual([
+        "https://app.filone.ai",
+        "https://app.filone.ai/login",
+        "https://app.filone.ai/login?screen_hint=signup",
+        "https://app.filone.com.example.com/x",
+        "https://docs.filone.com",
+        "/pricing",
+      ]);
+    });
+
+    it("leaves every link alone on the canonical site", () => {
+      servedFrom("www.filone.com");
+      expect(linksIn(PRERENDERED)).toEqual([
+        "https://app.filone.com",
+        "https://app.filone.com/login",
+        "https://app.filone.com/login?screen_hint=signup",
+        "https://app.filone.com.example.com/x",
+        "https://docs.filone.com",
+        "/pricing",
+      ]);
+    });
   });
 });
