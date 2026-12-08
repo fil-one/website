@@ -22,6 +22,15 @@
         "--strictPort"
       ],
       "port": 4173
+    },
+    {
+      "name": "static-404",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "/private/tmp/claude-501/s/810597369324/scratchpad/static404.mjs",
+        "/Users/filiparibeiro/projects/fil-one/dist"
+      ],
+      "port": 4174
     }
   ]
 }

@@ -54,5 +54,8 @@ export const notFoundLoad: PageLoader = () => import("./pages/NotFound");
  * Routes marked `prerender: false` are excluded because their paths are
  * dynamic. /blog/:slug is expanded by the prerender instead, one page per post
  * in content/blog (see blogArticles in src/entry-server.tsx).
+ *
+ * Vercel has no SPA fallback (every page is a file in dist/), so a route that
+ * is neither prerendered nor expanded by the prerender returns the 404 page.
  */
 export const routePaths: string[] = routeDefs.filter((r) => r.prerender !== false).map((r) => r.path);

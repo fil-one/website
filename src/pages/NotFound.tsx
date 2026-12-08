@@ -1,8 +1,10 @@
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { House, ArrowRight, BookOpen, Headset } from "@phosphor-icons/react";
 import PlatformNavbar from "@/components/PlatformNavbar";
 import Footer from "@/components/Footer";
 import { useSeo } from "@/hooks/useSeo";
+import { NOT_FOUND_META } from "../../scripts/routeMeta.mjs";
 
 const LINKS = [
   {
@@ -28,14 +30,14 @@ const LINKS = [
 
 const NotFound = () => {
   const location = useLocation();
+  // Unknown URLs get dist/404.html, prerendered once at a placeholder path, so
+  // the path is shown only after hydration; rendering it straight away would
+  // make every 404 mismatch the prerendered HTML.
+  const [path, setPath] = useState<string>();
+  useEffect(() => setPath(location.pathname), [location.pathname]);
 
-  // Unknown URLs are served index.html with a 200 (SPA fallback), so keep them
-  // out of the index and don't point them at the homepage canonical.
-  useSeo({
-    title: "Page not found · Fil One",
-    description: "The page you're looking for doesn't exist. It may have been moved or deleted.",
-    noindex: true,
-  });
+  // Keep 404s out of the index and don't point them at the homepage canonical.
+  useSeo({ ...NOT_FOUND_META, noindex: true });
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-white">
@@ -55,11 +57,18 @@ const NotFound = () => {
               Page not found
             </h1>
             <p className="font-sans font-normal text-[15.5px] leading-[1.6] text-zinc-500 m-0">
-              The page at{" "}
-              <code className="font-mono text-[13.5px] text-zinc-700 bg-black/[0.04] px-1.5 py-px rounded-[5px] border border-black/[0.07]">
-                {location.pathname}
-              </code>{" "}
-              doesn't exist. It may have been moved or deleted.
+              {path ? (
+                <>
+                  The page at{" "}
+                  <code className="font-mono text-[13.5px] text-zinc-700 bg-black/[0.04] px-1.5 py-px rounded-[5px] border border-black/[0.07] break-all">
+                    {path}
+                  </code>{" "}
+                  doesn't exist.
+                </>
+              ) : (
+                "This page doesn't exist."
+              )}{" "}
+              It may have been moved or deleted.
             </p>
           </div>
 
