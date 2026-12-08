@@ -25,7 +25,7 @@ Fil One puts S3-compatible object storage inside your data center, or in a quali
 
 Because the storage is on a cross-connect in the same building, access takes under a millisecond. Storage in another region typically takes 10–20 milliseconds over the public internet. Customers can move data off the fast tier between jobs, park it for a fraction of the price, and pull it back when the next run starts.
 
-In the current hardware market Data Center providers are paying record-setting prices for storage hardware as well as endure long lead times. Fil One forward deploys: the hardware goes next to your compute, so your customers' data doesn’t have to travel. No procurement required, no capex, minimal lead times.
+In the current hardware market, data center providers are paying record-setting prices for storage hardware and enduring long lead times. Fil One forward deploys: the hardware goes next to your compute, so your customers' data doesn’t have to travel. No procurement required, no capex, minimal lead times.
 
 ## What Fil One is today
 
