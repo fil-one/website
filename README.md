@@ -88,8 +88,6 @@ Blog posts are Markdown files in `content/blog/`; see [content/README.md](conten
 
 The prerender (`scripts/prerender.mjs`) writes one static page per post at `/blog/<slug>` (body, title, description, OG tags and `BlogPosting` JSON-LD), lists every post in `sitemap.xml`, and builds `/blog/rss.xml`. `/blog/:slug` stays `prerender: false` in `src/routes.tsx` because it's dynamic; the prerender expands it from `blogArticles()` in `src/entry-server.tsx`.
 
-`scripts/export-hubspot-blog.mjs` is the one-off export of the old HubSpot blog into `content/blog/`. It's the only thing that still uses `HUBSPOT_PRIVATE_APP_ACCESS_TOKEN`; run it locally with a read-only token and keep the token out of `.env` files you share.
-
 ## Deployment
 
 Deployed on **Vercel**. Pushing to `main` triggers a production deployment automatically. SPA routing is handled via `vercel.json`.
