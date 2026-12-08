@@ -38,6 +38,9 @@ const ALLOWED_KEYS = new Set([
 ]);
 const EXCERPT_MAX = 220;
 
+/** Lower-case letters, digits and single hyphens: "egress-fees-explained". */
+export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
 const markdown = new Marked({ gfm: true, async: false });
 
 export class BlogContentError extends Error {}
@@ -77,7 +80,11 @@ export function parseBlogPost(source, filePath) {
   };
 
   const slug = basename(filePath, ".md");
-  if (!/^[^\s/?#\\.][^\s/?#\\]*$/.test(slug)) fail("the file name is not a usable URL slug");
+  // Slugs go into hrefs, canonicals, the sitemap and RSS unencoded, so keep them
+  // to characters that never need encoding.
+  if (!SLUG_PATTERN.test(slug)) {
+    fail("the file name is not a usable URL slug (use lower-case letters, digits and hyphens)");
+  }
 
   const match = String(source).match(FRONTMATTER);
   if (!match) fail("missing frontmatter (the --- block at the top)");
@@ -100,8 +107,19 @@ export function parseBlogPost(source, filePath) {
 
   let date;
   if (data.date !== undefined && data.date !== null && data.date !== "") {
-    const parsed = data.date instanceof Date ? data.date : new Date(String(data.date));
+    const raw = String(data.date);
+    const parsed = data.date instanceof Date ? data.date : new Date(raw);
     if (Number.isNaN(parsed.getTime())) fail(`"date" is not a valid date: ${data.date}`);
+    // new Date() rolls impossible days over (2026-02-30 becomes March 2), so
+    // check the calendar date written in the file actually exists.
+    const ymd = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (ymd) {
+      const [year, month, day] = ymd.slice(1).map(Number);
+      const check = new Date(Date.UTC(year, month - 1, day));
+      if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
+        fail(`"date" is not a real calendar date: ${data.date}`);
+      }
+    }
     date = parsed.toISOString();
   }
 

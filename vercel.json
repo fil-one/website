@@ -235,7 +235,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!api/).*)",
+      "source": "/((?!blog/).*)",
       "destination": "/index.html"
     }
   ]

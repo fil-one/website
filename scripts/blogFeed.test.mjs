@@ -41,6 +41,13 @@ describe("articleHead", () => {
     expect(head.jsonLd).not.toHaveProperty("image");
     expect(head.jsonLd).not.toHaveProperty("datePublished");
   });
+
+  it("credits the team byline to the organisation, not a person", () => {
+    expect(articleHead(article({ author: "Fil One Team" }), BASE).jsonLd.author).toEqual({
+      "@type": "Organization",
+      name: "Fil One",
+    });
+  });
 });
 
 describe("jsonLdScript", () => {

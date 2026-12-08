@@ -26,9 +26,13 @@ export function localSlug(slug = "") {
   return segments.at(-1) ?? "";
 }
 
-/** A slug that is safe to use as a file and folder name. */
+/**
+ * A slug the blog build accepts: lower-case letters, digits and single hyphens.
+ * Same rule as SLUG_PATTERN in scripts/vite-plugin-blog.mjs, so the export never
+ * writes a file the build then rejects. Also rules out path tricks like "..".
+ */
 export function isSafeSlug(slug) {
-  return typeof slug === "string" && slug !== "." && slug !== ".." && /^[^/\\\0]+$/.test(slug);
+  return typeof slug === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
 }
 
 /**

@@ -7,9 +7,14 @@
  *   { path, slug, title, description, date?, author?, image?, tags: string[] }
  */
 
+import { ROUTE_META } from "./routeMeta.mjs";
+
 export const FEED_TITLE = "Fil One Blog";
-export const FEED_DESCRIPTION =
-  "Ideas and practical guidance on object storage, AI infrastructure, and the cost of moving data at scale.";
+/** The blog's own description; also the fallback for posts without one (as in BlogPost.tsx). */
+export const FEED_DESCRIPTION = ROUTE_META["/blog"].description;
+
+/** The house byline. Credited to the organisation in structured data, not a person. */
+const TEAM_BYLINE = "Fil One Team";
 const FEED_ITEM_LIMIT = 50;
 
 /**
@@ -58,9 +63,10 @@ export function articleHead(article, baseUrl) {
       mainEntityOfPage: canonical,
       ...(article.image ? { image } : {}),
       ...(article.date ? { datePublished: article.date } : {}),
-      author: article.author
-        ? { "@type": "Person", name: article.author }
-        : { "@type": "Organization", name: "Fil One" },
+      author:
+        article.author && article.author !== TEAM_BYLINE
+          ? { "@type": "Person", name: article.author }
+          : { "@type": "Organization", name: "Fil One" },
       publisher: {
         "@type": "Organization",
         name: "Fil One",

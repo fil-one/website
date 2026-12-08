@@ -15,6 +15,7 @@ import {
   selectRelatedPosts,
 } from "@/lib/blog";
 import { sanitizeHtml } from "@/lib/sanitizeHtml";
+import { ROUTE_META } from "../../scripts/routeMeta.mjs";
 
 const BlogPost = () => {
   const { slug = "" } = useParams();
@@ -22,18 +23,19 @@ const BlogPost = () => {
   // The body is its own chunk: already loaded when this page was prerendered or
   // hydrated (see preloadBlogPost), fetched on demand after client navigation.
   const post = useMemo(() => getBlogPost(slug), [slug]);
-  const [content, setContent] = useState<string | undefined>(() => getLoadedBlogPostContent(slug));
+  // Keyed by slug, so after navigating to another article the previous body is
+  // never shown under the new header while the new one loads.
+  const [loadedBody, setLoadedBody] = useState<{ slug: string; html: string } | undefined>();
   const [loadError, setLoadError] = useState(false);
+  const content = loadedBody?.slug === slug ? loadedBody.html : getLoadedBlogPostContent(slug);
 
   useEffect(() => {
     let active = true;
     setLoadError(false);
-    const loaded = getLoadedBlogPostContent(slug);
-    setContent(loaded);
-    if (!post || loaded !== undefined) return;
+    if (!post || getLoadedBlogPostContent(slug) !== undefined) return;
     fetchBlogPostBySlug(slug)
       .then((full) => {
-        if (active) setContent(full?.content ?? "");
+        if (active) setLoadedBody({ slug, html: full?.content ?? "" });
       })
       .catch(() => {
         if (active) setLoadError(true);
@@ -50,8 +52,9 @@ const BlogPost = () => {
   // (via blogArticles in src/entry-server.tsx); this keeps them right after
   // client-side navigation. Unknown slugs are kept out of the index.
   useSeo({
-    title: post ? `${post.title} · Fil One` : "Blog · Fil One",
-    description: post?.excerpt || "Ideas and practical guidance from Fil One.",
+    // Same fallbacks as the prerender (scripts/prerender.mjs, scripts/blogFeed.mjs).
+    title: post ? `${post.title} · Fil One` : "Article not found · Fil One",
+    description: post?.excerpt || ROUTE_META["/blog"].description,
     canonical: `https://www.filone.com/blog/${slug}`,
     // Covers live in public/ as root-relative paths; og:image must be absolute.
     ogImage: post?.featuredImage

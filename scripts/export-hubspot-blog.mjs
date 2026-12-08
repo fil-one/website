@@ -41,7 +41,6 @@ const EXTENSION_FOR_TYPE = {
   "image/jpeg": "jpg",
   "image/gif": "gif",
   "image/webp": "webp",
-  "image/svg+xml": "svg",
   "image/avif": "avif",
 };
 
@@ -78,6 +77,10 @@ async function downloadImage(url) {
 
   const type = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   if (!type.startsWith("image/")) throw new Error(`not an image (${type || "no content type"})`);
+  // An SVG in public/ is served from the site's own origin, and opened directly
+  // it can run script there. Leave SVGs linked where they are instead.
+  if (type === "image/svg+xml") throw new Error("SVG, left as a link (SVGs can carry script)");
+  if (!EXTENSION_FOR_TYPE[type]) throw new Error(`unsupported image type ${type}`);
 
   const declared = Number(response.headers.get("content-length"));
   if (declared > MAX_IMAGE_BYTES) throw new Error(`larger than ${MAX_IMAGE_BYTES / 1024 / 1024} MB`);

@@ -9,15 +9,16 @@ Marketing site for [Fil One](https://www.filone.com), S3-compatible object stora
 - **Tailwind CSS** with the site's design tokens in `tailwind.config.ts`
 - **React Router** (client-side routing, lazy-loaded per route)
 - **Phosphor Icons** and **Radix Tabs**
-- **Vercel** functions in `api/` for the HubSpot blog
+- **Markdown** blog posts in `content/blog/`, rendered at build time (see [Blog](#blog))
 - **Vitest** + Testing Library (unit and component tests)
 
 ## Project structure
 
 ```
-api/                    # Vercel functions: blog JSON, blog page meta, RSS
+content/blog/           # Blog posts as Markdown (format in content/README.md)
 scripts/
-├── prerender.mjs       # Renders every route to static HTML after `vite build`
+├── prerender.mjs       # Renders every route, article, 404.html, sitemap and RSS after `vite build`
+├── vite-plugin-blog.mjs # Turns content/blog/*.md into post metadata and HTML at build time
 └── routeMeta.mjs       # Title + description for every route (single source for SEO)
 public/
 ├── llms.txt            # Summary for AI agents, maintained by hand

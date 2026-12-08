@@ -9,8 +9,8 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
-    // api/ handlers are plain JS (Vercel functions), so their tests are .js too.
-    include: ["src/**/*.{test,spec}.{ts,tsx}", "api/**/*.{test,spec}.js", "scripts/**/*.{test,spec}.mjs"],
+    // Build scripts in scripts/ are plain ESM, so their tests are .mjs.
+    include: ["src/**/*.{test,spec}.{ts,tsx}", "scripts/**/*.{test,spec}.mjs"],
   },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },

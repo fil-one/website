@@ -26,8 +26,17 @@ const Blog = () => {
   // Filter state lives in the URL so a filtered view can be linked and the back
   // button works.
   const [searchParams, setSearchParams] = useSearchParams();
-  const category = searchParams.get("category") || ALL_CATEGORY;
-  const query = searchParams.get("q") || "";
+
+  /**
+   * /blog is prerendered without a query string, so the first render must match
+   * that HTML: a shared link like /blog?q=egress would otherwise render a
+   * different list (and search box value) than the one being hydrated, and
+   * React would throw it away. Apply the URL's filters once mounted instead.
+   */
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const category = (mounted && searchParams.get("category")) || ALL_CATEGORY;
+  const query = (mounted && searchParams.get("q")) || "";
 
   /**
    * Category changes push a history entry, so Back returns to the previous tab

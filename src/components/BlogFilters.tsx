@@ -5,8 +5,8 @@ import type { BlogTag } from "@/types/blog";
 /**
  * Blog index header controls: category tabs, search, and the RSS link.
  *
- * Categories come from the tags on the loaded posts, so the bar is empty (and
- * hidden) until HubSpot posts carry tags.
+ * Categories come from the `tags` in each post's frontmatter, so the bar only
+ * shows categories that at least one post uses.
  */
 
 const TAB_BASE =

@@ -40,11 +40,10 @@ describe("isHubSpotAsset", () => {
 });
 
 describe("isSafeSlug", () => {
-  it("rejects slugs that would escape the output folder", () => {
+  it("accepts only slugs the blog build accepts", () => {
     expect(isSafeSlug("egress-fees")).toBe(true);
-    expect(isSafeSlug("..")).toBe(false);
-    expect(isSafeSlug("a\\b")).toBe(false);
-    expect(isSafeSlug("")).toBe(false);
+    expect(isSafeSlug("s3-guide-2026")).toBe(true);
+    for (const bad of ["..", "a\\b", "", "Capitals", "café", "has space", "a%20b"]) expect(isSafeSlug(bad)).toBe(false);
   });
 });
 

@@ -239,13 +239,33 @@ async function prerender() {
     };
   };
 
+  // dist/404.html: Vercel serves it with a real 404 status for any /blog/* path
+  // that has no prerendered page (vercel.json leaves /blog/ out of the SPA
+  // fallback). Rendered at a /blog/<slug> URL so it is BlogPost's own "Article
+  // not found" view, which is exactly what the client renders when it hydrates
+  // an unknown slug. No canonical, and noindex.
+  const notFoundPage = {
+    route: "/blog/__not-found__",
+    outFile: "404.html",
+    head: {
+      title: "Article not found · Fil One",
+      description: ROUTE_META["/blog"].description,
+      canonical: `${BASE_URL}/blog`,
+      dropCanonical: true,
+      noindex: true,
+      lang: "en",
+      jsonLd: [],
+    },
+  };
+
   const pages = [
     ...ROUTES.map((route) => ({ route, head: pageHead(route) })),
     ...ARTICLES.map((article) => ({ route: article.path, head: articlePageHead(article) })),
+    notFoundPage,
   ];
 
   const failures = [];
-  for (const { route, head } of pages) {
+  for (const { route, head, outFile } of pages) {
     try {
       const appHtml = await render(route);
       const { title, description, canonical, lang } = head;
@@ -259,9 +279,11 @@ async function prerender() {
       // Replacements are functions so a "$" in a value (prices, post titles) is
       // inserted literally instead of read as a replacement pattern.
       const ogLocale = OG_LOCALE[lang] ?? OG_LOCALE.en;
-      const robotsTag = isNoindexRoute(route)
-        ? `<meta name="robots" content="${NOINDEX_ROBOTS}" />`
-        : "";
+      const robotsTag = head.noindex
+        ? `<meta name="robots" content="noindex" />`
+        : isNoindexRoute(route)
+          ? `<meta name="robots" content="${NOINDEX_ROBOTS}" />`
+          : "";
 
       // Reciprocal hreflang alternates for translated page clusters (no-op for
       // pages without a translation).
@@ -310,8 +332,14 @@ async function prerender() {
       // Inject JSON-LD structured data when defined for this route.
       html = html.replace("<!--META_JSON_LD-->", () => head.jsonLd.join("\n    "));
 
+      if (head.dropCanonical) {
+        if (!/<link rel="canonical"[^>]*>/.test(html)) throw new Error("index.html has no canonical link to remove");
+        html = html.replace(/[ \t]*<link rel="canonical"[^>]*>\n?/, "");
+      }
+
       // "/" → dist/index.html, "/lp/agents" → dist/lp/agents/index.html
-      const segments = route.split("/").filter(Boolean);
+      // (pages with an outFile, like 404.html, go straight into dist/)
+      const segments = outFile ? [] : route.split("/").filter(Boolean);
       const outDir =
         segments.length === 0
           ? resolve(rootDir, "dist")
@@ -331,7 +359,7 @@ async function prerender() {
         });
       }
 
-      writeFileSync(resolve(outDir, "index.html"), html);
+      writeFileSync(outFile ? resolve(rootDir, "dist", outFile) : resolve(outDir, "index.html"), html);
       console.log(`  ✓ ${route}`);
     } catch (err) {
       // Record the failure and fail the build below. A skipped route silently
