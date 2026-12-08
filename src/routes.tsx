@@ -51,8 +51,8 @@ export const notFoundLoad: PageLoader = () => import("./pages/NotFound");
  * Every prerenderable route path. Single source of truth for the prerender
  * script (which routes to render + the sitemap) and the route-parity test.
  *
- * Routes marked `prerender: false` are excluded: their paths are dynamic
- * (/blog/:slug) so there's nothing to render at build time. Those are served by
- * a request-time function instead — see api/blog-page.js.
+ * Routes marked `prerender: false` are excluded because their paths are
+ * dynamic. /blog/:slug is expanded by the prerender instead, one page per post
+ * in content/blog (see blogArticles in src/entry-server.tsx).
  */
 export const routePaths: string[] = routeDefs.filter((r) => r.prerender !== false).map((r) => r.path);

@@ -1,6 +1,6 @@
 export type CoverStyle = "cyan" | "violet" | "lime";
 
-/** A HubSpot blog tag — the blog's categories. */
+/** A blog category, from a post's `tags` frontmatter. */
 export interface BlogTag {
   id: string;
   name: string;
@@ -14,7 +14,7 @@ export interface BlogPost {
   excerpt: string;
   content: string;
   author: string;
-  /** Absent when HubSpot has no publish or create date for the post. */
+  /** Absent when the post has no `date` in its frontmatter. */
   publishedAt?: string;
   featuredImage?: string;
   featuredImageAlt?: string;
@@ -22,26 +22,23 @@ export interface BlogPost {
   tags: BlogTag[];
 }
 
-/** The projected shape /api/blogs returns — a subset of HubSpot's post object. */
-export interface HubSpotBlogPost {
-  id: string;
+/**
+ * One post's frontmatter, as scripts/vite-plugin-blog.mjs emits it for
+ * content/blog/<slug>.md?blog-meta. Keep in step with ParsedBlogPost there.
+ */
+export interface BlogPostMeta {
   slug: string;
-  name: string;
-  postSummary?: string;
-  postBody?: string;
-  metaDescription?: string;
-  authorName?: string;
-  publishDate?: string;
-  createdAt?: string;
-  featuredImage?: string;
-  featuredImageAltText?: string;
-  tags?: BlogTag[];
-}
-
-export interface HubSpotBlogListResponse {
-  results: HubSpotBlogPost[];
-  total?: number;
-  paging?: {
-    next?: { after: string; link?: string };
-  };
+  /** The HubSpot id for exported posts, otherwise the slug. Seeds the generated cover. */
+  id: string;
+  title: string;
+  description: string;
+  /** Description, or the start of the body when there is none, cut to ~220 characters. */
+  excerpt: string;
+  /** ISO 8601. */
+  date?: string;
+  author?: string;
+  tags: string[];
+  image?: string;
+  imageAlt?: string;
+  draft: boolean;
 }

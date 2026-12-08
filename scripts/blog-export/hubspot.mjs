@@ -1,13 +1,12 @@
 /**
- * Server-only HubSpot Blog helpers.
+ * HubSpot Blog API helpers, used only by scripts/export-hubspot-blog.mjs.
  *
- * Shared by the /api/blogs endpoints and the /blog/:slug HTML renderer. Lives
- * under api/_lib/ so Vercel treats it as a library rather than a route.
+ * These served the live blog (as api/_lib/hubspot.js) until posts moved to
+ * content/blog. Kept as they were so the export sees exactly the posts, authors
+ * and tags the HubSpot-backed blog showed.
  *
- * Two rules everything here follows:
- *  1. The private app token never leaves this process.
- *  2. Responses are projected down to the fields the site renders, so HubSpot's
- *     internal/campaign/analytics fields are never forwarded to the browser.
+ * The private app token never leaves this process, and posts are projected down
+ * to the fields the blog used.
  */
 
 const HUBSPOT_API_BASE = "https://api.hubapi.com/cms/blogs/2026-03/posts";

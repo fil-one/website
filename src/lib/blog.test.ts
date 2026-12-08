@@ -1,151 +1,176 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
-import {
-  ALL_CATEGORY,
-  buildCategories,
-  coverStyleFor,
-  filterPosts,
-  fetchBlogPostBySlug,
-  fetchBlogPosts,
-  localSlug,
-  mapHubSpotPost,
-  selectRelatedPosts,
-  stripLeadingHeadings,
-  stripHtml,
-  truncateExcerpt,
-} from "./blog";
-import type { HubSpotBlogPost } from "@/types/blog";
+import { describe, it, expect, vi } from "vitest";
+import type { BlogPostMeta, BlogTag } from "@/types/blog";
 
-const post = (overrides: Partial<HubSpotBlogPost> = {}): HubSpotBlogPost => ({
-  id: "1",
+const meta = (overrides: Partial<BlogPostMeta> = {}): BlogPostMeta => ({
   slug: "my-post",
-  name: "My post",
+  id: "my-post",
+  title: "My post",
+  description: "",
+  excerpt: "",
+  tags: [],
+  draft: false,
   ...overrides,
 });
 
-const jsonResponse = (body: unknown, status = 200) =>
-  ({ ok: status < 400, status, json: async () => body }) as Response;
+// Stand-in for content/blog/*.md, so tests don't depend on real posts.
+const content = vi.hoisted(() => ({
+  metas: [] as BlogPostMeta[],
+  html: new Map<string, string>(),
+  loaded: new Map<string, string>(),
+}));
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
+vi.mock("@/lib/blogContent", () => ({
+  get postMetas() {
+    return content.metas;
+  },
+  loadPostHtml: async (slug: string) => {
+    const html = content.html.get(slug);
+    if (html !== undefined) content.loaded.set(slug, html);
+    return html;
+  },
+  getLoadedPostHtml: (slug: string) => content.loaded.get(slug),
+}));
 
-describe("blog helpers", () => {
-  it("strips markup and collapses whitespace", () => {
-    expect(stripHtml("<p>Hello   <strong>there</strong></p>")).toBe("Hello there");
+content.metas.push(
+  meta({ slug: "older", id: "older", title: "Older", date: "2025-03-01T00:00:00.000Z" }),
+  meta({ slug: "undated", id: "undated", title: "Undated" }),
+  meta({ slug: "newer", id: "123", title: "Newer", date: "2026-05-01T00:00:00.000Z", tags: ["AI & data"] })
+);
+content.html.set("newer", "<p>Body</p>");
+
+import {
+  ALL_CATEGORY,
+  articleSlugFromPath,
+  buildCategories,
+  coverStyleFor,
+  fetchBlogPostBySlug,
+  filterPosts,
+  getBlogPost,
+  getBlogPosts,
+  getLoadedBlogPostContent,
+  preloadBlogPost,
+  selectRelatedPosts,
+  formatPostDate,
+  slugifyTag,
+  toBlogPost,
+} from "./blog";
+
+describe("toBlogPost", () => {
+  it("maps frontmatter to the shape the pages use", () => {
+    const post = toBlogPost(
+      meta({
+        id: "987",
+        title: "Egress",
+        excerpt: "Short",
+        date: "2026-01-02T00:00:00.000Z",
+        author: "Jane Example",
+        tags: ["AI & data", "Storage costs"],
+        image: "/blog/my-post/cover.png",
+        imageAlt: "Chart",
+      }),
+      "<p>Hi</p>"
+    );
+    expect(post).toMatchObject({
+      id: "987",
+      slug: "my-post",
+      title: "Egress",
+      excerpt: "Short",
+      content: "<p>Hi</p>",
+      author: "Jane Example",
+      publishedAt: "2026-01-02T00:00:00.000Z",
+      featuredImage: "/blog/my-post/cover.png",
+      featuredImageAlt: "Chart",
+      coverStyle: coverStyleFor("987"),
+    });
+    // Slugs match the ones HubSpot tags had, so cover palettes and ?category= links keep working.
+    expect(post.tags.map((tag) => tag.slug)).toEqual(["ai-data", "storage-costs"]);
   });
 
-  it("truncates on a word boundary with an ellipsis", () => {
-    expect(truncateExcerpt("one two three", 7)).toBe("one…");
-    expect(truncateExcerpt("short", 20)).toBe("short");
-  });
-
-  it("routes on the last slug segment", () => {
-    expect(localSlug("blog/nested/my-post")).toBe("my-post");
-    expect(localSlug("my-post")).toBe("my-post");
+  it("falls back to the team byline, the title as alt text, and no date", () => {
+    const post = toBlogPost(meta());
+    expect(post.author).toBe("Fil One Team");
+    expect(post.featuredImageAlt).toBe("My post");
+    expect(post.publishedAt).toBeUndefined();
+    expect(post.content).toBe("");
   });
 
   it("assigns a stable cover style per post id", () => {
-    expect(coverStyleFor("12345")).toBe(coverStyleFor("12345"));
-    expect(["cyan", "violet", "lime"]).toContain(coverStyleFor("98765"));
+    expect(coverStyleFor("abc")).toBe(coverStyleFor("abc"));
+  });
+
+  it("slugifies tag names", () => {
+    expect(slugifyTag("Product launches")).toBe("product-launches");
+    expect(slugifyTag("  AI & Data! ")).toBe("ai-data");
   });
 });
 
-describe("excerpt source", () => {
-  it("drops a leading heading so it doesn't open the excerpt", () => {
-    const mapped = mapHubSpotPost(
-      post({ postSummary: "<h2>Introduction</h2><p>The actual first sentence.</p>" })
-    );
-    expect(mapped.excerpt).toBe("The actual first sentence.");
+describe("formatPostDate", () => {
+  it("shows the frontmatter date in every time zone", () => {
+    expect(formatPostDate("2026-12-01T00:00:00.000Z")).toBe("December 1, 2026");
+    expect(formatPostDate("2026-12-01T23:30:00.000Z")).toBe("December 1, 2026");
   });
 
-  it("prefers metaDescription over postSummary", () => {
-    // HubSpot's importer can dump a whole article into postSummary.
-    const mapped = mapHubSpotPost(
-      post({ postSummary: "<p>" + "body ".repeat(2000) + "</p>", metaDescription: "A real description." })
-    );
-    expect(mapped.excerpt).toBe("A real description.");
-  });
-
-  it("leaves headings mid-content alone", () => {
-    expect(stripLeadingHeadings("<p>Lead</p><h2>Section</h2>")).toBe("<p>Lead</p><h2>Section</h2>");
+  it("is empty for missing or unusable dates", () => {
+    expect(formatPostDate(undefined)).toBe("");
+    expect(formatPostDate("nope")).toBe("");
   });
 });
 
-describe("mapHubSpotPost", () => {
-  it("falls back through summary, meta description and author", () => {
-    const mapped = mapHubSpotPost(post({ metaDescription: "<em>Meta</em>" }));
-    expect(mapped.excerpt).toBe("Meta");
-    expect(mapped.author).toBe("Fil One Team");
-    expect(mapped.featuredImage).toBeUndefined();
+describe("getBlogPosts", () => {
+  it("returns every post newest first, undated last, without bodies", () => {
+    const posts = getBlogPosts();
+    expect(posts.map((post) => post.slug)).toEqual(["newer", "older", "undated"]);
+    expect(posts.every((post) => post.content === "")).toBe(true);
   });
 
-  it("leaves publishedAt undefined when HubSpot has no dates", () => {
-    expect(mapHubSpotPost(post()).publishedAt).toBeUndefined();
-  });
-
-  it("prefers publishDate over createdAt", () => {
-    const mapped = mapHubSpotPost(post({ publishDate: "2026-01-02", createdAt: "2025-01-01" }));
-    expect(mapped.publishedAt).toBe("2026-01-02");
+  it("looks a post up by slug", () => {
+    expect(getBlogPost("older")?.title).toBe("Older");
+    expect(getBlogPost("missing")).toBeUndefined();
   });
 });
 
-describe("fetchBlogPosts", () => {
-  it("follows the paging cursor and sorts newest first", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(
-        jsonResponse({
-          results: [post({ id: "1", slug: "older", publishDate: "2026-01-01" })],
-          paging: { next: { after: "cursor-2" } },
-        })
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({ results: [post({ id: "2", slug: "newer", publishDate: "2026-02-01" })] })
-      );
-    vi.stubGlobal("fetch", fetchMock);
+describe("articleSlugFromPath", () => {
+  it("finds the slug in an article path only", () => {
+    expect(articleSlugFromPath("/blog/egress-fees")).toBe("egress-fees");
+    expect(articleSlugFromPath("/blog/egress-fees/")).toBe("egress-fees");
+    expect(articleSlugFromPath("/blog/caf%C3%A9")).toBe("café");
+    expect(articleSlugFromPath("/blog")).toBeUndefined();
+    expect(articleSlugFromPath("/blog/rss.xml/extra")).toBeUndefined();
+    expect(articleSlugFromPath("/pricing")).toBeUndefined();
+    expect(articleSlugFromPath("/blog/%E0%A4%A")).toBeUndefined();
+  });
+});
 
-    const posts = await fetchBlogPosts();
-
-    expect(posts.map((p) => p.slug)).toEqual(["newer", "older"]);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(String(fetchMock.mock.calls[1][0])).toContain("after=cursor-2");
+describe("preloadBlogPost", () => {
+  it("makes the body available synchronously for the first render", async () => {
+    expect(getLoadedBlogPostContent("newer")).toBeUndefined();
+    await preloadBlogPost("newer");
+    expect(getLoadedBlogPostContent("newer")).toBe("<p>Body</p>");
   });
 
-  it("throws when the API errors", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({}, 500)));
-    await expect(fetchBlogPosts()).rejects.toThrow("500");
+  it("does nothing for an unknown slug", async () => {
+    await expect(preloadBlogPost("missing")).resolves.toBeUndefined();
+    expect(getLoadedBlogPostContent("missing")).toBeUndefined();
   });
 });
 
 describe("fetchBlogPostBySlug", () => {
-  it("resolves the slug server-side in a single request", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(jsonResponse({ results: [post({ postBody: "<p>Body</p>" })] }));
-    vi.stubGlobal("fetch", fetchMock);
-
-    const found = await fetchBlogPostBySlug("my-post");
-
-    expect(found?.content).toBe("<p>Body</p>");
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(String(fetchMock.mock.calls[0][0])).toBe("/api/blogs?slug=my-post");
+  it("loads the body for a known slug", async () => {
+    const post = await fetchBlogPostBySlug("newer");
+    expect(post?.title).toBe("Newer");
+    expect(post?.content).toBe("<p>Body</p>");
   });
 
   it("returns undefined for an unknown slug", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ error: "nope" }, 404)));
     await expect(fetchBlogPostBySlug("missing")).resolves.toBeUndefined();
-  });
-
-  it("throws on a server error", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({}, 502)));
-    await expect(fetchBlogPostBySlug("my-post")).rejects.toThrow("502");
   });
 });
 
 const CHANGELOG = { id: "1", name: "Changelog", slug: "changelog" };
 const TEAM = { id: "2", name: "From the team", slug: "from-the-team" };
 
-const mapped = (overrides: Partial<HubSpotBlogPost> = {}) => mapHubSpotPost(post(overrides));
+const mapped = ({ id = "1", name = "My post", postSummary, tags = [] }: { id?: string; name?: string; postSummary?: string; tags?: BlogTag[] } = {}) =>
+  ({ ...toBlogPost(meta({ id, title: name, excerpt: postSummary ?? "" })), tags });
 
 describe("buildCategories", () => {
   it("lists tags present on posts, most-used first", () => {
@@ -193,7 +218,7 @@ describe("filterPosts", () => {
 });
 
 describe("selectRelatedPosts", () => {
-  const p = (id: string, tags: typeof CHANGELOG[] = []) => mapHubSpotPost(post({ id, tags }));
+  const p = (id: string, tags: BlogTag[] = []) => mapped({ id, tags });
   const current = p("1", [CHANGELOG]);
   const all = [current, p("2", [TEAM]), p("3", [CHANGELOG]), p("4"), p("5", [CHANGELOG])];
 

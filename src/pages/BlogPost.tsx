@@ -6,61 +6,61 @@ import BlogPostCard from "@/components/BlogPostCard";
 import Footer from "@/components/Footer";
 import PlatformNavbar from "@/components/PlatformNavbar";
 import { useSeo } from "@/hooks/useSeo";
-import { fetchBlogPostBySlug, fetchBlogPosts, formatPostDate, selectRelatedPosts } from "@/lib/blog";
+import {
+  fetchBlogPostBySlug,
+  formatPostDate,
+  getBlogPost,
+  getBlogPosts,
+  getLoadedBlogPostContent,
+  selectRelatedPosts,
+} from "@/lib/blog";
 import { sanitizeHtml } from "@/lib/sanitizeHtml";
-import type { BlogPost as BlogPostType } from "@/types/blog";
+import { ROUTE_META } from "../../scripts/routeMeta.mjs";
 
 const BlogPost = () => {
   const { slug = "" } = useParams();
-  const [post, setPost] = useState<BlogPostType | undefined>();
-  const [loading, setLoading] = useState(true);
+  // Metadata is bundled, so the header and related posts render immediately.
+  // The body is its own chunk: already loaded when this page was prerendered or
+  // hydrated (see preloadBlogPost), fetched on demand after client navigation.
+  const post = useMemo(() => getBlogPost(slug), [slug]);
+  // Keyed by slug, so after navigating to another article the previous body is
+  // never shown under the new header while the new one loads.
+  const [loadedBody, setLoadedBody] = useState<{ slug: string; html: string } | undefined>();
   const [loadError, setLoadError] = useState(false);
-  const [related, setRelated] = useState<BlogPostType[]>([]);
+  const content = loadedBody?.slug === slug ? loadedBody.html : getLoadedBlogPostContent(slug);
 
   useEffect(() => {
     let active = true;
-    setPost(undefined);
-    setLoading(true);
     setLoadError(false);
+    if (!post || getLoadedBlogPostContent(slug) !== undefined) return;
     fetchBlogPostBySlug(slug)
-      .then((nextPost) => {
-        if (active) setPost(nextPost);
+      .then((full) => {
+        if (active) setLoadedBody({ slug, html: full?.content ?? "" });
       })
       .catch(() => {
         if (active) setLoadError(true);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
       });
     return () => { active = false; };
-  }, [slug]);
+  }, [slug, post]);
 
-  // Loaded separately so the article renders without waiting on the index, and a
-  // failure here costs the suggestions rather than the post.
-  useEffect(() => {
-    if (!post) return;
-    let active = true;
-    fetchBlogPosts()
-      .then((posts) => {
-        // Two, because the section is the width of the reading column.
-        if (active) setRelated(selectRelatedPosts(posts, post, 2));
-      })
-      .catch(() => {
-        if (active) setRelated([]);
-      });
-    return () => { active = false; };
-  }, [post]);
+  // Two, because the section is the width of the reading column.
+  const related = useMemo(() => (post ? selectRelatedPosts(getBlogPosts(), post, 2) : []), [post]);
 
-  const safeContent = useMemo(() => sanitizeHtml(post?.content || ""), [post?.content]);
+  const safeContent = useMemo(() => sanitizeHtml(content || ""), [content]);
 
-  // /blog/:slug is served by api/blog-page.js, which injects the real article
-  // meta at request time for crawlers and link unfurlers. This keeps the title
-  // and canonical correct for client-side navigations too.
+  // Each article is prerendered with the same values by scripts/prerender.mjs
+  // (via blogArticles in src/entry-server.tsx); this keeps them right after
+  // client-side navigation. Unknown slugs are kept out of the index.
   useSeo({
-    title: post ? `${post.title} · Fil One` : "Blog · Fil One",
-    description: post?.excerpt || "Ideas and practical guidance from Fil One.",
+    // Same fallbacks as the prerender (scripts/prerender.mjs, scripts/blogFeed.mjs).
+    title: post ? `${post.title} · Fil One` : "Article not found · Fil One",
+    description: post?.excerpt || ROUTE_META["/blog"].description,
     canonical: `https://www.filone.com/blog/${slug}`,
-    ogImage: post?.featuredImage || "https://www.filone.com/og-image.png",
+    // Covers live in public/ as root-relative paths; og:image must be absolute.
+    ogImage: post?.featuredImage
+      ? new URL(post.featuredImage, "https://www.filone.com").href
+      : "https://www.filone.com/og-image.png",
+    noindex: !post,
   });
 
   const publishedLabel = formatPostDate(post?.publishedAt);
@@ -69,15 +69,7 @@ const BlogPost = () => {
     <div className="min-h-screen bg-white">
       <PlatformNavbar />
       <main id="main-content" className="pt-header md:pt-header-md">
-        {loading ? (
-          <div className="mx-auto min-h-[60vh] max-w-container-prose px-5 py-20 text-sm text-zinc-500 md:px-8" aria-live="polite">Loading article…</div>
-        ) : loadError ? (
-          <div className="mx-auto min-h-[60vh] max-w-container-prose px-5 py-20 md:px-8">
-            <h1 className="font-display text-4xl font-medium tracking-[-0.03em] text-zinc-950">Unable to load article</h1>
-            <p className="mt-3 text-zinc-600">Please try again shortly.</p>
-            <a href="/blog" className="mt-8 inline-flex items-center gap-2 text-sm font-medium text-brand-600"><ArrowLeft size={16} /> Back to blog</a>
-          </div>
-        ) : !post ? (
+        {!post ? (
           <div className="mx-auto min-h-[60vh] max-w-container-prose px-5 py-20 md:px-8">
             <p className="font-mono text-xs uppercase tracking-[0.14em] text-zinc-500">404</p>
             <h1 className="mt-4 font-display text-4xl font-medium tracking-[-0.03em] text-zinc-950">Article not found</h1>
@@ -100,7 +92,16 @@ const BlogPost = () => {
             </div>
 
             <div className="px-5 pb-24 pt-12 sm:px-6 md:px-8 md:pb-section md:pt-16">
-              <div className="blog-content mx-auto max-w-container-prose" dangerouslySetInnerHTML={{ __html: safeContent }} />
+              {loadError ? (
+                <div className="mx-auto max-w-container-prose">
+                  <p className="text-zinc-950">Unable to load this article.</p>
+                  <p className="mt-2 text-zinc-600">Please try again shortly.</p>
+                </div>
+              ) : content === undefined ? (
+                <div className="mx-auto min-h-[40vh] max-w-container-prose text-sm text-zinc-500" aria-live="polite">Loading article…</div>
+              ) : (
+                <div className="blog-content mx-auto max-w-container-prose" dangerouslySetInnerHTML={{ __html: safeContent }} />
+              )}
             </div>
           </article>
         )}

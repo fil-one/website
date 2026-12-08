@@ -363,7 +363,7 @@
   .flow-pulse { display: none; }
 }
 
-/* ── HubSpot blog article content ───────────────────────────────────────── */
+/* ── Blog article content ───────────────────────────────────────────────── */
 .blog-content {
   color: theme('colors.zinc.700');
   font-size: 18px;
@@ -390,7 +390,7 @@
 .blog-content h2 { font-size: 31px; }
 .blog-content h3 { font-size: 23px; }
 .blog-content strong { color: theme('colors.zinc.900'); font-weight: 600; }
-/* HubSpot's WordPress-imported headings wrap their text in <strong>. Aspekta has
+/* Headings written as `## **Title**` wrap their text in <strong>. Aspekta has
    no 600 face, so that resolved up to 700 and those headings rendered bolder
    than the rest. Headings already carry their own weight. */
 .blog-content :is(h1, h2, h3, h4, h5, h6) strong {

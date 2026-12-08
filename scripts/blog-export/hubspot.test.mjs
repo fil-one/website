@@ -6,7 +6,7 @@ import {
   fetchPublishedPostBySlug,
   localSlug,
   projectPost,
-} from "./hubspot.js";
+} from "./hubspot.mjs";
 
 const CONFIG = { accessToken: "token", contentGroupId: "42" };
 
@@ -141,7 +141,7 @@ describe("tag resolution", () => {
         throw new Error(`unexpected fetch: ${url}`);
       })
     );
-    return import("./hubspot.js");
+    return import("./hubspot.mjs");
   };
 
   const postsWith = (overrides) =>
@@ -222,7 +222,7 @@ describe("author resolution", () => {
         throw new Error(`unexpected fetch: ${url}`);
       })
     );
-    return import("./hubspot.js");
+    return import("./hubspot.mjs");
   };
 
   it("uses the blog author, not the user who published the post", async () => {
