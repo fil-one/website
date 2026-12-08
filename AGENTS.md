@@ -19,6 +19,11 @@ People on the marketing team ask agents to publish blog posts. Follow
 - `draft: true` when the person says it isn't ready to go live.
 - Run `npm test` and `npm run build`; the build fails with the file name on bad
   frontmatter. Fix it before opening a PR.
+- A blog PR changes only `content/blog/` and `public/blog/`. The person can
+  merge it without an engineering review, so never touch other files in it
+  (code, styles, `vercel.json`, `package.json`, other pages). If the request
+  needs that, say so and leave it for an engineer.
 - Work on a new branch and open a PR. Don't push to `main` and don't merge.
   Give the person the PR link and tell them the Vercel preview link appears on
-  it in a few minutes.
+  it in a few minutes, and that they should merge only once every check on the
+  PR is green.
