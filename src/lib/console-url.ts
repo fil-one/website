@@ -12,11 +12,12 @@
  * `http://localhost/`, so the static HTML ships the canonical console URL and the
  * alias URLs only appear once the page renders in the browser.
  *
- * That the rendered DOM ends up correct on the alias is verified, not assumed: a
- * real build served from a `https://filone.ai` origin yields alias console hrefs on
- * every route checked, with none stale. It does depend on the page rendering
- * client-side, so re-run that check if routing or pre-rendering changes — in
- * particular if routes stop being `React.lazy` chunks (see `src/App.tsx`).
+ * Hydration does not fix that up by itself: React 18 keeps the server's attribute
+ * values when they differ from the client render, so a hydrated page on the alias
+ * would keep the canonical hrefs. `syncConsoleLinks` (run by `RouteSuspense` in
+ * `src/App.tsx` once the page has hydrated) rewrites them in place. Links rendered
+ * later, by client-side navigation or a menu opening, already get the alias URL
+ * from the functions below.
  */
 const CONSOLE_ORIGIN_BY_SITE_HOST: Record<string, string> = {
   // Must match PROD_CONSOLE_ALIAS_HOSTS / PROD_CONSOLE_HOST in fil-one/fil-one,
@@ -33,6 +34,23 @@ export function consoleOrigin(): string {
   if (typeof window === "undefined") return DEFAULT_CONSOLE_ORIGIN;
   const host = window.location.hostname.toLowerCase();
   return CONSOLE_ORIGIN_BY_SITE_HOST[host] ?? DEFAULT_CONSOLE_ORIGIN;
+}
+
+/**
+ * Point prerendered console links at the console for the current site hostname.
+ *
+ * Only does anything on an alias host. Safe to leave to React afterwards: the
+ * client render already holds the alias URL in its props, so later renders see
+ * no change and never write the canonical href back.
+ */
+export function syncConsoleLinks(root: ParentNode = document): void {
+  const origin = consoleOrigin();
+  if (origin === DEFAULT_CONSOLE_ORIGIN) return;
+  root.querySelectorAll<HTMLAnchorElement>(`a[href^="${DEFAULT_CONSOLE_ORIGIN}"]`).forEach((link) => {
+    const rest = link.getAttribute("href")!.slice(DEFAULT_CONSOLE_ORIGIN.length);
+    // Exact origin only: not, say, https://app.filone.com.example.com.
+    if (rest === "" || /^[/?#]/.test(rest)) link.setAttribute("href", `${origin}${rest}`);
+  });
 }
 
 /** A console URL for `path`, on the origin matching the current site hostname. */
