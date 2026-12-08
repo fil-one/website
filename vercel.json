@@ -232,11 +232,5 @@
       "destination": "/",
       "permanent": true
     }
-  ],
-  "rewrites": [
-    {
-      "source": "/((?!blog/).*)",
-      "destination": "/index.html"
-    }
   ]
 }

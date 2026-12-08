@@ -23,6 +23,7 @@ import { fileURLToPath, pathToFileURL } from "url";
 import {
   BASE_URL,
   ROUTE_META,
+  NOT_FOUND_META,
   isNoindexRoute,
   NOINDEX_ROBOTS,
   sitemapPaths,
@@ -239,18 +240,18 @@ async function prerender() {
     };
   };
 
-  // dist/404.html: Vercel serves it with a real 404 status for any /blog/* path
-  // that has no prerendered page (vercel.json leaves /blog/ out of the SPA
-  // fallback). Rendered at a /blog/<slug> URL so it is BlogPost's own "Article
-  // not found" view, which is exactly what the client renders when it hydrates
-  // an unknown slug. No canonical, and noindex.
+  // dist/404.html: Vercel serves it with a real 404 status for any path with
+  // no file in dist/ (vercel.json has no SPA fallback, since every route is
+  // prerendered). Rendered at a path no route matches, so it is the NotFound
+  // page, which is also what the client renders when it hydrates any unknown
+  // URL, unknown blog slugs included. No canonical, and noindex.
   const notFoundPage = {
-    route: "/blog/__not-found__",
+    route: "/__not-found__",
     outFile: "404.html",
     head: {
-      title: "Article not found · Fil One",
-      description: ROUTE_META["/blog"].description,
-      canonical: `${BASE_URL}/blog`,
+      title: escapeHtml(NOT_FOUND_META.title),
+      description: escapeHtml(NOT_FOUND_META.description),
+      canonical: BASE_URL,
       dropCanonical: true,
       noindex: true,
       lang: "en",

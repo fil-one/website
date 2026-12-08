@@ -95,6 +95,12 @@ interface PlatformNavbarProps {
    * EN/ES switcher; pages without a translation leave it out.
    */
   languagePaths?: Record<Lang, string>;
+  /**
+   * Highlight the link for the current section. Off on the 404 page: it is
+   * prerendered once at a placeholder path, so highlighting from the real URL
+   * would not match the prerendered HTML when it hydrates.
+   */
+  markCurrent?: boolean;
 }
 
 const PlatformNavbar = ({
@@ -102,9 +108,11 @@ const PlatformNavbar = ({
   supportHref = "/support",
   contactSalesHref = "/contact-sales",
   languagePaths,
+  markCurrent = true,
 }: PlatformNavbarProps) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { pathname } = useLocation();
+  const current = (href: string) => markCurrent && isCurrent(pathname, href);
 
   // While the mobile menu is open it covers the page: lock page scroll, close
   // on Escape, and close if the viewport grows past the mobile breakpoint.
@@ -166,9 +174,9 @@ const PlatformNavbar = ({
                 key={href}
                 href={href}
                 {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                aria-current={isCurrent(pathname, href) ? "page" : undefined}
+                aria-current={current(href) ? "page" : undefined}
                 onClick={() => { if (href.includes("docs.filone.com")) trackDocsClick(href); }}
-                className={`${NAV_ITEM_CLASS} ${isCurrent(pathname, href) ? NAV_ITEM_ACTIVE_CLASS : "text-zinc-600"}`}
+                className={`${NAV_ITEM_CLASS} ${current(href) ? NAV_ITEM_ACTIVE_CLASS : "text-zinc-600"}`}
               >
                 {l(label)}
                 {external && <Icon icon={ArrowUpRight} size={11} className="mt-px text-zinc-600" aria-hidden="true" />}
@@ -219,9 +227,9 @@ const PlatformNavbar = ({
                 key={href}
                 href={href}
                 {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                aria-current={isCurrent(pathname, href) ? "page" : undefined}
+                aria-current={current(href) ? "page" : undefined}
                 onClick={() => { setMobileOpen(false); if (href.includes("docs.filone.com")) trackDocsClick(href); }}
-                className={`${MOBILE_ROW_CLASS} -mx-3 gap-1${isCurrent(pathname, href) ? " bg-black/[0.04] font-medium" : ""}`}
+                className={`${MOBILE_ROW_CLASS} -mx-3 gap-1${current(href) ? " bg-black/[0.04] font-medium" : ""}`}
               >
                 {l(label)}
                 {external && <Icon icon={ArrowUpRight} size={11} className="mt-px text-zinc-600" aria-hidden="true" />}

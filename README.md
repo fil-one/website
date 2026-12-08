@@ -90,7 +90,7 @@ The prerender (`scripts/prerender.mjs`) writes one static page per post at `/blo
 
 ## Deployment
 
-Deployed on **Vercel**. Pushing to `main` triggers a production deployment automatically. SPA routing is handled via `vercel.json`.
+Deployed on **Vercel**. Pushing to `main` triggers a production deployment automatically. Every route is prerendered to its own file, so `vercel.json` has no SPA fallback: any other path gets `404.html` (the prerendered NotFound page) with a 404 status. A new route must therefore be prerendered, or expanded by the prerender like `/blog/:slug`, or it will 404 on Vercel.
 
 ### Demo-alias domain
 

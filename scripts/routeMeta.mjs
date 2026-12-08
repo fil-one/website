@@ -37,6 +37,15 @@ export const NOINDEX_ROBOTS = "noindex, follow";
 /** The routes the generated sitemap lists: every route except noindex ones. */
 export const sitemapPaths = (routes) => routes.filter((r) => !isNoindexRoute(r));
 
+/**
+ * The 404 page's title and description. Shared by NotFound.tsx and the
+ * prerender, which writes dist/404.html from it.
+ */
+export const NOT_FOUND_META = {
+  title: "Page not found · Fil One",
+  description: "The page you're looking for doesn't exist. It may have been moved or deleted.",
+};
+
 export const ROUTE_META = {
   "/blog": {
     title: "Blog · Fil One",

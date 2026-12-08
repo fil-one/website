@@ -14,3 +14,4 @@ export interface RouteMetaEntry {
 }
 
 export const ROUTE_META: Record<string, RouteMetaEntry>;
+export const NOT_FOUND_META: { title: string; description: string };
