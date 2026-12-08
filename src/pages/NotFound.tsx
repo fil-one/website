@@ -41,7 +41,7 @@ const NotFound = () => {
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-white">
-      <PlatformNavbar />
+      <PlatformNavbar markCurrent={false} />
 
       <main id="main-content" className="flex flex-col items-center px-5 md:px-8 pt-40 md:pt-48 pb-28 w-full">
         <div className="flex flex-col gap-10 w-full max-w-[520px]">
