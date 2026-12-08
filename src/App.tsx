@@ -1,7 +1,8 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import type { ReactNode } from "react";
 import { routeDefs, notFoundLoad } from "./routes";
+import { syncConsoleLinks } from "./lib/console-url";
 
 // Built once at module scope — lazy() must not be re-created on every render,
 // or React remounts (and re-fetches) the chunk on each render pass.
@@ -16,15 +17,31 @@ const NotFound = lazy(notFoundLoad);
 export const AppShell = ({ children }: { children: ReactNode }) => <>{children}</>;
 
 /**
+ * Hydration keeps the prerendered console hrefs (always the canonical console),
+ * so on the filone.ai alias they are rewritten after hydration. See
+ * src/lib/console-url.ts. Renders nothing.
+ */
+const ConsoleLinkSync = (): null => {
+  useEffect(() => {
+    syncConsoleLinks();
+  }, []);
+  return null;
+};
+
+/**
  * The Suspense boundary around the route tree. Shared by the client (AppContent)
  * and the SSR entry (entry-server.tsx) so both render the same tree: hydration
  * expects the server HTML to contain this boundary's <!--$--> marker, and a
  * server tree without it makes React throw a hydration mismatch (#418) and
  * client-render the whole root (#423), discarding the prerendered DOM.
+ *
+ * ConsoleLinkSync sits inside the boundary so its effect runs once the page in
+ * it has hydrated, which for a lazy route is after its chunk has loaded.
  */
 export const RouteSuspense = ({ children }: { children: ReactNode }) => (
   <Suspense fallback={<div style={{ minHeight: "100vh", backgroundColor: "#FFFFFF" }} />}>
     {children}
+    <ConsoleLinkSync />
   </Suspense>
 );
 
@@ -36,9 +53,10 @@ export const RouteSuspense = ({ children }: { children: ReactNode }) => (
  * unaffected since the prerendered HTML for that route is already in the DOM
  * and hydrates in place once its chunk arrives.
  *
- * SSR/prerendering (entry-server.tsx) does NOT use this — renderToString can't
- * wait on a lazy import's promise, so it builds its own eagerly-resolved
- * routes tree from the same routeDefs in ./routes, inside the same RouteSuspense.
+ * SSR/prerendering (entry-server.tsx) does not use these lazy routes, since
+ * renderToString can't wait on a lazy import's promise. It renders
+ * eagerly-resolved routes built from the same routeDefs in ./routes, inside the
+ * same RouteSuspense so the two trees match for hydration.
  */
 export const AppContent = () => (
   <RouteSuspense>

@@ -4,8 +4,8 @@ import "./index.css";
 
 const rootElement = document.getElementById("root")!;
 
-// When react-snap has pre-rendered content into the HTML, hydrate it
-// rather than mounting fresh — this preserves the pre-rendered DOM for crawlers.
+// When scripts/prerender.mjs has rendered the page into the HTML, hydrate it
+// rather than mounting fresh, which keeps the prerendered DOM in place.
 if (rootElement.hasChildNodes()) {
   hydrateRoot(rootElement, <App />);
 } else {

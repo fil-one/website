@@ -2,7 +2,7 @@
  * SSR entry point — used only by scripts/prerender.mjs.
  * Renders a route to an HTML string using StaticRouter (no browser APIs needed).
  *
- * Deliberately does NOT reuse App.tsx's lazy/Suspense route tree: renderToString
+ * Deliberately does not reuse App.tsx's lazy routes: renderToString
  * is fully synchronous and can't wait on a React.lazy() import's promise, so a
  * lazy route would always render its Suspense fallback instead of real content.
  * Every route's module is awaited once up front (warmUp), then rendered as a
