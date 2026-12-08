@@ -32,3 +32,8 @@ jobs:
 
       - name: Test
         run: npm test
+
+      # Validates every blog post's frontmatter and prerenders every page, so a
+      # broken post fails the PR instead of the production deploy.
+      - name: Build
+        run: npm run build
