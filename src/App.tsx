@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import type { ReactNode } from "react";
 import { routeDefs, notFoundLoad } from "./routes";
 import { syncConsoleLinks } from "./lib/console-url";
+import { rememberVisitSource } from "./lib/visitSource";
 
 // Built once at module scope — lazy() must not be re-created on every render,
 // or React remounts (and re-fetches) the chunk on each render pass.
@@ -29,6 +30,18 @@ const ConsoleLinkSync = (): null => {
 };
 
 /**
+ * Records the visit's first page, its referrer and UTM tags, which forms send
+ * with each submission (src/lib/visitSource.ts). Client only: the prerender
+ * never runs effects. Renders nothing.
+ */
+const VisitSourceRecorder = (): null => {
+  useEffect(() => {
+    rememberVisitSource();
+  }, []);
+  return null;
+};
+
+/**
  * The Suspense boundary around the route tree. Shared by the client (AppContent)
  * and the SSR entry (entry-server.tsx) so both render the same tree: hydration
  * expects the server HTML to contain this boundary's <!--$--> marker, and a
@@ -42,6 +55,7 @@ export const RouteSuspense = ({ children }: { children: ReactNode }) => (
   <Suspense fallback={<div style={{ minHeight: "100vh", backgroundColor: "#FFFFFF" }} />}>
     {children}
     <ConsoleLinkSync />
+    <VisitSourceRecorder />
   </Suspense>
 );
 
