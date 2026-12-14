@@ -4,6 +4,7 @@ import { trackEvent } from "@/lib/analytics";
 import PlatformNavbar from "@/components/PlatformNavbar";
 import Footer from "@/components/Footer";
 import FaqAccordion from "@/components/FaqAccordion";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { useSeo } from "@/hooks/useSeo";
 import { useLang } from "@/hooks/useLang";
 import { SectionLabel } from "@/components/LandingPrimitives";
@@ -15,11 +16,13 @@ import {
   FormSuccess,
   FormError,
 } from "@/components/FormControls";
-import { HS_SUPPORT_FORM_GUID, submitHubSpotForm } from "@/lib/hubspot";
+import { TURNSTILE_PENDING_MESSAGE, submitForm } from "@/lib/formsEndpoint";
+import { FORM_PATHS, buildSupportRequest, type SupportCategory } from "@/lib/formRequests";
+import { getVisitSource } from "@/lib/visitSource";
 import { validateFields, hasErrors, focusFirstInvalid, type FieldErrors } from "@/lib/formValidation";
 import { S3_ENDPOINT_HOST } from "@/lib/s3-endpoint";
 
-const CATEGORY_OPTIONS = [
+const CATEGORY_OPTIONS: { label: string; value: SupportCategory }[] = [
   { label: "Problema con el producto", value: "PRODUCT_ISSUE" },
   { label: "Problema de facturación", value: "BILLING_ISSUE" },
   { label: "Consulta general", value: "GENERAL_INQUIRY" },
@@ -61,7 +64,10 @@ const SupportBcnES = () => {
     company: "",
     content: "",
     categories: [] as string[],
+    website: "",
   });
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,7 +92,7 @@ const SupportBcnES = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const fieldErrors = validateFields<keyof typeof form>(
+    const fieldErrors = validateFields<Exclude<keyof typeof form, "website">>(
       {
         firstname: { value: form.firstname, required: true },
         lastname: { value: form.lastname },
@@ -102,32 +108,25 @@ const SupportBcnES = () => {
       focusFirstInvalid(e.currentTarget);
       return;
     }
+    if (!turnstileToken) {
+      setError(TURNSTILE_PENDING_MESSAGE.es);
+      return;
+    }
     setLoading(true);
     setError(null);
 
-    const result = await submitHubSpotForm({
-      formGuid: HS_SUPPORT_FORM_GUID,
-      pageName: "Barcelona ES Soporte",
-      lang: "es",
-      fields: [
-        { objectTypeId: "0-1", name: "firstname", value: form.firstname },
-        { objectTypeId: "0-1", name: "lastname", value: form.lastname },
-        { objectTypeId: "0-1", name: "email", value: form.email },
-        { objectTypeId: "0-1", name: "company", value: form.company },
-        { objectTypeId: "0-5", name: "content", value: form.content },
-        { objectTypeId: "0-5", name: "hs_ticket_category", value: form.categories.join(";") },
-      ],
-      legalConsentOptions: {
-        consent: {
-          consentToProcess: true,
-          text: "Al hacer clic en enviar, consientes que Fil One almacene y procese la información enviada.",
-        },
-      },
-    });
+    const result = await submitForm(
+      FORM_PATHS.support,
+      // This form has no "other communications" checkbox, so it never opts in.
+      buildSupportRequest({ ...form, marketingOptIn: false }, "es", turnstileToken, getVisitSource()),
+      "es",
+    );
 
     setLoading(false);
-    if (!result.ok) {
+    if ("error" in result) {
       setError(result.error);
+      // A token works once, so a retry needs a new one.
+      setTurnstileReset((n) => n + 1);
       return;
     }
     setSubmitted(true);
@@ -188,7 +187,7 @@ const SupportBcnES = () => {
               Nuestro equipo revisará tu solicitud y te responderá en breve.
             </FormSuccess>
           ) : (
-            <form onSubmit={handleSubmit} data-hs-do-not-collect="true" className="flex flex-col gap-6" noValidate>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
 
               {/* Nombre / Apellido */}
               <div className="grid grid-cols-2 gap-4">
@@ -221,6 +220,22 @@ const SupportBcnES = () => {
                 error={errors.categories}
               />
 
+              {/* Honeypot: kept off screen and out of the tab order, so only a
+                  bot that fills every input sets it. */}
+              <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+                <label>
+                  Website
+                  <input
+                    type="text"
+                    name="website"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={form.website}
+                    onChange={set("website")}
+                  />
+                </label>
+              </div>
+
               <div className="h-px w-full bg-black/[0.07]" />
 
               {/* Aviso de privacidad */}
@@ -239,6 +254,12 @@ const SupportBcnES = () => {
               </div>
 
               {/* Enviar */}
+              <TurnstileWidget
+                action={FORM_PATHS.support}
+                onToken={setTurnstileToken}
+                resetSignal={turnstileReset}
+              />
+
               <div className="flex flex-col gap-2 pt-1">
                 <SubmitButton loading={loading}>
                   {loading ? "Enviando…" : "Enviar"}

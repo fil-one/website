@@ -1,8 +1,10 @@
+import type { TrustDocument } from "@/lib/formRequests";
+
 /**
  * Documents a reviewer can request. `value` is the `?doc=` slug the trust page
- * links with, and the option value sent to HubSpot.
+ * links with, and the value sent to the forms endpoint.
  */
-export const TRUST_DOCUMENTS = [
+export const TRUST_DOCUMENTS: { value: TrustDocument; label: string }[] = [
   { value: "dpa", label: "Data processing agreement (DPA)" },
   { value: "baa", label: "Business Associate Agreement (BAA)" },
 ];

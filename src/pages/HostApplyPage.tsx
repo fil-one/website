@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { trackEvent } from "@/lib/analytics";
 import PlatformNavbar from "@/components/PlatformNavbar";
 import Footer from "@/components/Footer";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { useSeo } from "@/hooks/useSeo";
 import { SectionLabel } from "@/components/LandingPrimitives";
 import {
@@ -13,23 +14,12 @@ import {
   FormSuccess,
   FormError,
 } from "@/components/FormControls";
-import {
-  HS_NEOCLOUD_FORM_GUID,
-  HS_MARKETING_SUBSCRIPTION_TYPE_ID,
-  submitHubSpotForm,
-} from "@/lib/hubspot";
+import { TURNSTILE_PENDING_MESSAGE, submitForm } from "@/lib/formsEndpoint";
+import { FORM_PATHS, buildHostApplyRequest } from "@/lib/formRequests";
+import { getVisitSource } from "@/lib/visitSource";
 import { validateFields, hasErrors, focusFirstInvalid, type FieldErrors } from "@/lib/formValidation";
 
-/*
- * HubSpot form fields this page submits, by the internal names and objects the
- * HubSpot neocloud form uses. Dropdown values must match the properties'
- * option values exactly (FLEET_SIZES, TIMELINES below):
- *   contact 0-1: firstname, lastname, email, jobtitle,
- *                where_are_your_gpus_located, gpu_fleet_size,
- *                when_are_you_looking_to_start
- *   company 0-2: name, tell_us_about_your_business
- */
-
+// Option values are sent to the forms endpoint as-is (buildHostApplyRequest).
 const FLEET_SIZES = ["Under 500 GPUs", "500 to 5,000 GPUs", "Over 5,000 GPUs"];
 const TIMELINES = ["Now", "This quarter", "Just exploring"];
 
@@ -48,8 +38,11 @@ const NeocloudApplyPage = () => {
     fleetSize: "",
     timeline: "",
     message: "",
-    consent: false,
+    website: "",
+    marketingOptIn: false,
   });
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<ReactNode>(null);
@@ -75,44 +68,23 @@ const NeocloudApplyPage = () => {
       focusFirstInvalid(e.currentTarget);
       return;
     }
+    if (!turnstileToken) {
+      setError(TURNSTILE_PENDING_MESSAGE.en);
+      return;
+    }
     setLoading(true);
     setError(null);
 
-    const optional = (objectTypeId: "0-1" | "0-2", name: string, value: string) =>
-      value ? [{ objectTypeId, name, value }] : [];
-
-    const result = await submitHubSpotForm({
-      formGuid: HS_NEOCLOUD_FORM_GUID,
-      pageName: "Neocloud Contact",
-      fields: [
-        { objectTypeId: "0-1", name: "firstname", value: form.firstname },
-        { objectTypeId: "0-1", name: "lastname", value: form.lastname },
-        { objectTypeId: "0-1", name: "email", value: form.email },
-        { objectTypeId: "0-2", name: "name", value: form.company },
-        ...optional("0-1", "jobtitle", form.jobtitle),
-        ...optional("0-1", "where_are_your_gpus_located", form.gpuLocations),
-        ...optional("0-1", "gpu_fleet_size", form.fleetSize),
-        ...optional("0-1", "when_are_you_looking_to_start", form.timeline),
-        ...optional("0-2", "tell_us_about_your_business", form.message),
-      ],
-      legalConsentOptions: {
-        consent: {
-          consentToProcess: true,
-          text: "By clicking submit, you consent to allow Fil One to store and process the information submitted.",
-          communications: [
-            {
-              value: form.consent,
-              subscriptionTypeId: HS_MARKETING_SUBSCRIPTION_TYPE_ID,
-              text: "I agree to receive other communications from Fil One.",
-            },
-          ],
-        },
-      },
-    });
+    const result = await submitForm(
+      FORM_PATHS.hostApply,
+      buildHostApplyRequest(form, turnstileToken, getVisitSource()),
+    );
 
     setLoading(false);
-    if (!result.ok) {
+    if ("error" in result) {
       setError(result.error);
+      // A token works once, so a retry needs a new one.
+      setTurnstileReset((n) => n + 1);
       return;
     }
     setSubmitted(true);
@@ -148,7 +120,7 @@ const NeocloudApplyPage = () => {
               We'll review your details and reach out within 2 business days.
             </FormSuccess>
           ) : (
-            <form onSubmit={handleSubmit} data-hs-do-not-collect="true" className="flex flex-col gap-6" noValidate>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
 
               <div className="grid grid-cols-2 gap-4">
                 <TextField label="First name" required type="text" placeholder="Jane" value={form.firstname} onChange={set("firstname")} error={errors.firstname} />
@@ -193,13 +165,29 @@ const NeocloudApplyPage = () => {
                 className="min-h-[110px]"
               />
 
+              {/* Honeypot: kept off screen and out of the tab order, so only a
+                  bot that fills every input sets it. */}
+              <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+                <label>
+                  Website
+                  <input
+                    type="text"
+                    name="website"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={form.website}
+                    onChange={set("website")}
+                  />
+                </label>
+              </div>
+
               <div className="h-px w-full bg-black/[0.07]" />
 
               <p className="font-sans font-normal text-[13px] leading-[1.7] text-zinc-500">
                 Fil One is committed to protecting your privacy. We'll only use your personal information to administer your account and provide the products and services you requested. From time to time we'd like to contact you about our products and services.
               </p>
 
-              <Checkbox checked={form.consent} onChange={(checked) => setForm((f) => ({ ...f, consent: checked }))}>
+              <Checkbox checked={form.marketingOptIn} onChange={(checked) => setForm((f) => ({ ...f, marketingOptIn: checked }))}>
                 I agree to receive other communications from Fil One.
               </Checkbox>
 
@@ -208,6 +196,12 @@ const NeocloudApplyPage = () => {
                 <a href="/privacy" className="text-zinc-500 underline">Privacy Policy</a>.
                 {" "}By clicking submit, you consent to allow Fil One to store and process the information submitted.
               </p>
+
+              <TurnstileWidget
+                action={FORM_PATHS.hostApply}
+                onToken={setTurnstileToken}
+                resetSignal={turnstileReset}
+              />
 
               {error && <FormError>{error}</FormError>}
 
