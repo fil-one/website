@@ -2,6 +2,7 @@ import { useState } from "react";
 import { trackEvent } from "@/lib/analytics";
 import PlatformNavbar from "@/components/PlatformNavbar";
 import Footer from "@/components/Footer";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { useSeo } from "@/hooks/useSeo";
 import { SectionLabel } from "@/components/LandingPrimitives";
 import {
@@ -14,18 +15,16 @@ import {
   FormSuccess,
   FormError,
 } from "@/components/FormControls";
-import {
-  HS_PARTNER_FORM_GUID,
-  HS_MARKETING_SUBSCRIPTION_TYPE_ID,
-  submitHubSpotForm,
-} from "@/lib/hubspot";
+import { TURNSTILE_PENDING_MESSAGE, submitForm } from "@/lib/formsEndpoint";
+import { FORM_PATHS, buildPartnerApplyRequest, type PartnerType } from "@/lib/formRequests";
+import { getVisitSource } from "@/lib/visitSource";
 import { validateFields, hasErrors, focusFirstInvalid, type FieldErrors } from "@/lib/formValidation";
 
-// Values are the HubSpot partner_type options; keep them as-is.
-const PARTNER_TYPES = [
-  { value: "Channel partner", label: "Channel partner", sub: "You sell technology solutions to customers and want to add cloud storage to your portfolio." },
-  { value: "Technology Partner", label: "Technology partner", sub: "You build software and want to integrate storage directly into your product." },
-  { value: "Managed Service Provider (MSP)", label: "Managed service provider (MSP)", sub: "You manage infrastructure, backup, or data services on behalf of clients." },
+// Values are the partner types the forms endpoint accepts.
+const PARTNER_TYPES: { value: PartnerType; label: string; sub: string }[] = [
+  { value: "channel", label: "Channel partner", sub: "You sell technology solutions to customers and want to add cloud storage to your portfolio." },
+  { value: "technology", label: "Technology partner", sub: "You build software and want to integrate storage directly into your product." },
+  { value: "msp", label: "Managed service provider (MSP)", sub: "You manage infrastructure, backup, or data services on behalf of clients." },
 ];
 
 type PartnerField = "firstname" | "lastname" | "email" | "company" | "partnerType";
@@ -43,10 +42,13 @@ const PartnerApplyPage = () => {
     jobtitle: "",
     partnerType: "",
     companySize: "",
-    website: "",
+    companyWebsite: "",
     message: "",
-    consent: false,
+    website: "",
+    marketingOptIn: false,
   });
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,41 +75,23 @@ const PartnerApplyPage = () => {
       focusFirstInvalid(e.currentTarget);
       return;
     }
+    if (!turnstileToken) {
+      setError(TURNSTILE_PENDING_MESSAGE.en);
+      return;
+    }
     setLoading(true);
     setError(null);
 
-    const result = await submitHubSpotForm({
-      formGuid: HS_PARTNER_FORM_GUID,
-      pageName: "Partner Application",
-      fields: [
-        { objectTypeId: "0-1", name: "firstname", value: form.firstname },
-        { objectTypeId: "0-1", name: "lastname", value: form.lastname },
-        { objectTypeId: "0-2", name: "name", value: form.company },
-        { objectTypeId: "0-1", name: "email", value: form.email },
-        { objectTypeId: "0-1", name: "jobtitle", value: form.jobtitle },
-        { objectTypeId: "0-2", name: "website", value: form.website },
-        { objectTypeId: "0-2", name: "partner_type", value: form.partnerType },
-        ...(form.companySize ? [{ objectTypeId: "0-2", name: "company_size", value: form.companySize }] : []),
-        ...(form.message ? [{ objectTypeId: "0-2", name: "tell_us_about_your_business", value: form.message }] : []),
-      ],
-      legalConsentOptions: {
-        consent: {
-          consentToProcess: true,
-          text: "By clicking submit, you consent to allow Fil One to store and process the information submitted.",
-          communications: [
-            {
-              value: form.consent,
-              subscriptionTypeId: HS_MARKETING_SUBSCRIPTION_TYPE_ID,
-              text: "I agree to receive other communications from Fil One.",
-            },
-          ],
-        },
-      },
-    });
+    const result = await submitForm(
+      FORM_PATHS.partnerApply,
+      buildPartnerApplyRequest(form, turnstileToken, getVisitSource()),
+    );
 
     setLoading(false);
-    if (!result.ok) {
+    if ("error" in result) {
       setError(result.error);
+      // A token works once, so a retry needs a new one.
+      setTurnstileReset((n) => n + 1);
       return;
     }
     setSubmitted(true);
@@ -143,7 +127,7 @@ const PartnerApplyPage = () => {
               We'll review your application and reach out within 2 business days.
             </FormSuccess>
           ) : (
-            <form onSubmit={handleSubmit} data-hs-do-not-collect="true" className="flex flex-col gap-6" noValidate>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
 
               {/* Name row */}
               <div className="grid grid-cols-2 gap-4">
@@ -158,7 +142,7 @@ const PartnerApplyPage = () => {
                 <TextField label="Job title" type="text" placeholder="VP Partnerships" value={form.jobtitle} onChange={set("jobtitle")} />
               </div>
 
-              <TextField label="Company website" type="url" placeholder="https://acme.com" value={form.website} onChange={set("website")} />
+              <TextField label="Company website" type="url" placeholder="https://acme.com" value={form.companyWebsite} onChange={set("companyWebsite")} />
 
               <RadioCardField
                 legend="Partner type"
@@ -188,6 +172,22 @@ const PartnerApplyPage = () => {
                 className="min-h-[110px]"
               />
 
+              {/* Honeypot: kept off screen and out of the tab order, so only a
+                  bot that fills every input sets it. */}
+              <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+                <label>
+                  Website
+                  <input
+                    type="text"
+                    name="website"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={form.website}
+                    onChange={set("website")}
+                  />
+                </label>
+              </div>
+
               <div className="h-px w-full bg-black/[0.07]" />
 
               {/* Consent text */}
@@ -195,7 +195,7 @@ const PartnerApplyPage = () => {
                 Fil One is committed to protecting your privacy. We'll only use your personal information to administer your account and provide the products and services you requested. From time to time we'd like to contact you about our products and services.
               </p>
 
-              <Checkbox checked={form.consent} onChange={(checked) => setForm((f) => ({ ...f, consent: checked }))}>
+              <Checkbox checked={form.marketingOptIn} onChange={(checked) => setForm((f) => ({ ...f, marketingOptIn: checked }))}>
                 I agree to receive other communications from Fil One.
               </Checkbox>
 
@@ -204,6 +204,12 @@ const PartnerApplyPage = () => {
                 <a href="/privacy" className="text-zinc-500 underline">Privacy Policy</a>.
                 {" "}By clicking submit, you consent to allow Fil One to store and process the information submitted.
               </p>
+
+              <TurnstileWidget
+                action={FORM_PATHS.partnerApply}
+                onToken={setTurnstileToken}
+                resetSignal={turnstileReset}
+              />
 
               {error && <FormError>{error}</FormError>}
 

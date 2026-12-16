@@ -13,6 +13,9 @@
  */
 export const TURNSTILE_TESTING_SECRET = "1x0000000000000000000000000000000AA";
 
+/** The emails the forms send, each from its own SendGrid dynamic template. */
+export type SendGridTemplate = "encryptionBetaWaitlist" | "trustRequest" | "partnerApply" | "hostApply";
+
 export interface FormsConfig {
   isProduction: boolean;
   /** Undefined only in production with the variable missing, which refuses every form. */
@@ -23,8 +26,8 @@ export interface FormsConfig {
   sendGridApiKey: string | undefined;
   /** The SendGrid Marketing list opted-in people join. Without it nobody is added. */
   sendGridMarketingListId: string | undefined;
-  /** The SendGrid dynamic template of the waitlist confirmation. Without it none is sent. */
-  sendGridWaitlistTemplateId: string | undefined;
+  /** Each email's template ID. An email whose template is not set is not sent. */
+  sendGridTemplateIds: Record<SendGridTemplate, string | undefined>;
 }
 
 export function readFormsConfig(env: NodeJS.ProcessEnv = process.env): FormsConfig {
@@ -36,7 +39,12 @@ export function readFormsConfig(env: NodeJS.ProcessEnv = process.env): FormsConf
     attioApiKey: present(env.ATTIO_API_KEY),
     sendGridApiKey: present(env.SENDGRID_API_KEY),
     sendGridMarketingListId: present(env.SENDGRID_MARKETING_LIST_ID),
-    sendGridWaitlistTemplateId: present(env.SENDGRID_WAITLIST_TEMPLATE_ID),
+    sendGridTemplateIds: {
+      encryptionBetaWaitlist: present(env.SENDGRID_WAITLIST_TEMPLATE_ID),
+      trustRequest: present(env.SENDGRID_TRUST_REQUEST_TEMPLATE_ID),
+      partnerApply: present(env.SENDGRID_PARTNER_APPLY_TEMPLATE_ID),
+      hostApply: present(env.SENDGRID_HOST_APPLY_TEMPLATE_ID),
+    },
   };
 }
 

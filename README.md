@@ -71,16 +71,22 @@ Main pages: `/`, `/pricing`, `/workloads`, `/host`, `/partners`, `/about`, `/blo
 
 When copy changes a claim, also update `public/llms.txt` and `public/llms-full.txt`. They're maintained by hand.
 
-## HubSpot integration
+## Forms
 
-Marketing forms submit to HubSpot via the [Forms API v3](https://developers.hubspot.com/docs/api/marketing/forms):
+Marketing forms post to Vercel functions on this origin, at `/api/forms/<form>`:
 
 - **Contact Sales**: `/contact-sales` and `/lp/es/contacto`
 - **Support**: `/support` and `/lp/es/soporte`
 - **Partner Apply**: `/partners/apply`
-- **Neocloud Apply**: `/host/apply`. Its GPU and timeline fields are custom properties; the internal names and objects are listed at the top of `NeocloudApplyPage.tsx`.
+- **Host Apply**: `/host/apply`
+- **Trust document request**: `/trust/request`
+- **Encryption beta waitlist**: `/waitlist/client-side-encryption`
 
-Portal ID and form GUIDs are centralised in `src/lib/hubspot.ts`. Every Forms-API `<form>` needs `data-hs-do-not-collect`, or HubSpot also logs a duplicate "non-HubSpot form" submission.
+The shared client is `src/lib/formsEndpoint.ts`; each form's request body is built in `src/lib/formRequests.ts` (the waitlist's in `src/lib/encryptionBetaWaitlist.ts`). The endpoint refuses unknown keys, so a body must match its schema exactly. Every form renders `TurnstileWidget` with its own action (the same string as its path) and a hidden `website` honeypot input.
+
+The functions are in `api/forms/`: `[form].ts` serves the lead forms listed in `api/_lib/leadForms.ts`, and `encryption-beta-waitlist.ts` the waitlist. Their code is in `api/_lib/`, which Vercel doesn't deploy as functions, and tests sit beside it. Each submission is saved to Attio, the forms that send a follow-up do so from a SendGrid dynamic template, and a visitor who opts in joins the SendGrid Marketing list. `src/lib/formContract.ts` holds what the pages and functions share; it imports nothing, because the functions can't resolve the `@/` alias.
+
+The functions read their keys from Vercel environment variables, set for Production only so previews write nothing and send nothing: `TURNSTILE_SECRET_KEY`, `ATTIO_API_KEY`, `SENDGRID_API_KEY`, `SENDGRID_MARKETING_LIST_ID`, and the template IDs `SENDGRID_WAITLIST_TEMPLATE_ID`, `SENDGRID_TRUST_REQUEST_TEMPLATE_ID`, `SENDGRID_PARTNER_APPLY_TEMPLATE_ID` and `SENDGRID_HOST_APPLY_TEMPLATE_ID`. Previews use Cloudflare's testing Turnstile secret.
 
 ### Blog
 

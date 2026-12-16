@@ -24,15 +24,23 @@ export type SendGridResult =
   /** The request never got an answer: a network error, or the timeout. */
   | { ok: false; reason: "request_failed" };
 
-/** Send the dynamic template `templateId` to one person, filling it with `data`. */
+/**
+ * Send the dynamic template `templateId` to one person, filling it with
+ * `data`. `fromName` replaces the sender's display name, and `replyTo` is where
+ * replies go for an email a person may answer; without it a reply goes to the
+ * no-reply sender.
+ */
 export async function sendTemplateEmail(params: {
   apiKey: string;
   templateId: string;
   to: string;
   data: Record<string, string>;
+  fromName?: string;
+  replyTo?: string;
 }): Promise<SendGridResult> {
   return send(params.apiKey, "send email", "POST", "/v3/mail/send", {
-    from: SENDER,
+    from: { ...SENDER, ...(params.fromName ? { name: params.fromName } : {}) },
+    ...(params.replyTo ? { reply_to: { email: params.replyTo } } : {}),
     template_id: params.templateId,
     personalizations: [{ to: [{ email: params.to }], dynamic_template_data: params.data }],
   });

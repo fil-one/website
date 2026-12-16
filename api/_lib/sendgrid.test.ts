@@ -46,6 +46,24 @@ describe("sendTemplateEmail", () => {
   });
 });
 
+describe("sendTemplateEmail with a sender name and a reply-to address", () => {
+  it("sends them with the email", async () => {
+    await sendTemplateEmail({
+      apiKey: "any-key",
+      templateId: "any-template",
+      to: "any@example.com",
+      data: {},
+      fromName: "any-sender",
+      replyTo: "any-reply@example.com",
+    });
+
+    expect(sentRequest().body).toMatchObject({
+      from: { email: "no-reply@filone.ai", name: "any-sender" },
+      reply_to: { email: "any-reply@example.com" },
+    });
+  });
+});
+
 describe("addMarketingContact", () => {
   it("adds the person to the list with their name split in two", async () => {
     await addMarketingContact({

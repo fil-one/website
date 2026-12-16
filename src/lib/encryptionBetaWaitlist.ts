@@ -1,27 +1,31 @@
+import {
+  FORMS_ENDPOINT_BASE,
+  buildCommonRequest,
+  optionalField,
+  submitForm,
+  type CommonFormRequest,
+  type FormResult,
+} from "@/lib/formsEndpoint";
 import type { VisitSource } from "@/lib/visitSource";
+import { FORM_CONSENT_TEXT, FORM_MARKETING_OPT_IN_TEXT, FORM_PATHS } from "./formContract";
 
 /**
  * The client-side encryption beta waitlist form's side of its endpoint, the
  * Vercel function at api/forms/encryption-beta-waitlist.ts.
  */
 
-export const WAITLIST_ENDPOINT = "/api/forms/encryption-beta-waitlist";
+const WAITLIST_PATH = FORM_PATHS.encryptionBetaWaitlist;
+export const WAITLIST_ENDPOINT = `${FORMS_ENDPOINT_BASE}/${WAITLIST_PATH}`;
 
 /**
  * The Turnstile action the widget sets and the endpoint checks, so a token
  * solved on another form is refused there.
  */
-export const WAITLIST_TURNSTILE_ACTION = "encryption-beta-waitlist";
+export const WAITLIST_TURNSTILE_ACTION = WAITLIST_PATH;
 
-/**
- * The privacy text the site's other forms show (ContactSales, HostApplyPage).
- * The endpoint stores these sentences with each signup in Attio, so the record
- * says what the person agreed to.
- */
-export const WAITLIST_CONSENT_TEXT =
-  "By clicking submit, you consent to allow Fil One to store and process the information submitted.";
-export const WAITLIST_MARKETING_OPT_IN_TEXT =
-  "I agree to receive other communications from Fil One.";
+/** The privacy text the site's other forms show (ContactSales, HostApplyPage). */
+export const WAITLIST_CONSENT_TEXT = FORM_CONSENT_TEXT;
+export const WAITLIST_MARKETING_OPT_IN_TEXT = FORM_MARKETING_OPT_IN_TEXT;
 
 export interface WaitlistFields {
   name: string;
@@ -37,15 +41,10 @@ export interface WaitlistFields {
  * The body the endpoint accepts (WaitlistRequestSchema in
  * api/_lib/encryptionBetaWaitlist.ts). It refuses any key not listed here.
  */
-export interface WaitlistRequest {
+export interface WaitlistRequest extends CommonFormRequest {
   email: string;
   name: string;
   company?: string;
-  consent: true;
-  marketingOptIn: boolean;
-  turnstileToken: string;
-  website?: string;
-  source: VisitSource;
 }
 
 /** Build the request body, leaving out the optional fields left empty. */
@@ -54,58 +53,27 @@ export function buildWaitlistRequest(
   turnstileToken: string,
   source: VisitSource,
 ): WaitlistRequest {
-  const company = fields.company.trim();
   return {
     email: fields.email.trim(),
     name: fields.name.trim(),
-    ...(company ? { company } : {}),
+    ...optionalField("company", fields.company),
     // Submitting the form is the consent to store it (WAITLIST_CONSENT_TEXT).
-    consent: true,
-    marketingOptIn: fields.marketingOptIn,
-    turnstileToken,
-    ...(fields.website ? { website: fields.website } : {}),
-    source,
+    ...buildCommonRequest(fields, turnstileToken, source),
   };
 }
 
-export type WaitlistResult = { ok: true } | { ok: false; error: string };
+export type WaitlistResult = FormResult;
 
-const GENERIC_ERROR = "Something went wrong. Try again in a minute.";
-const NETWORK_ERROR = "We couldn't reach Fil One. Check your connection and try again.";
+/** The waitlist's own wording, kept from before the shared client existed. */
+const WAITLIST_FAILURE_COPY = {
+  generic: "Something went wrong. Try again in a minute.",
+  network: "We couldn't reach Fil One. Check your connection and try again.",
+};
 
 /**
  * Post a signup. Never throws: every failure comes back as a message to show
- * under the form.
+ * under the form (see submitForm).
  */
-export async function submitWaitlist(request: WaitlistRequest): Promise<WaitlistResult> {
-  let response: Response;
-  try {
-    response = await fetch(WAITLIST_ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(request),
-    });
-  } catch {
-    return { ok: false, error: NETWORK_ERROR };
-  }
-  if (response.ok) return { ok: true };
-  return { ok: false, error: await readErrorMessage(response) };
-}
-
-/**
- * The endpoint's own message, for the answers whose message is written for the
- * visitor: a failed spam check (400) and a failed save or check (502, 503).
- * Any other 400 means the page built a body the endpoint refused, which the
- * visitor cannot fix, so they get the generic message.
- */
-async function readErrorMessage(response: Response): Promise<string> {
-  if (![400, 502, 503].includes(response.status)) return GENERIC_ERROR;
-  try {
-    const body = (await response.json()) as { message?: unknown; issues?: unknown };
-    // A refused body carries the parser's issues; its message is for developers.
-    if (body.issues !== undefined || typeof body.message !== "string") return GENERIC_ERROR;
-    return body.message;
-  } catch {
-    return GENERIC_ERROR;
-  }
+export function submitWaitlist(request: WaitlistRequest): Promise<WaitlistResult> {
+  return submitForm(WAITLIST_PATH, request, "en", WAITLIST_FAILURE_COPY);
 }

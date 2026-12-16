@@ -3,6 +3,7 @@ import { trackCtaClick, trackEvent } from "@/lib/analytics";
 import TextLink from "@/components/TextLink";
 import PlatformNavbar from "@/components/PlatformNavbar";
 import Footer from "@/components/Footer";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { useSeo } from "@/hooks/useSeo";
 import { SectionLabel } from "@/components/LandingPrimitives";
 import {
@@ -13,18 +14,16 @@ import {
   FormSuccess,
   FormError,
 } from "@/components/FormControls";
-import {
-  HS_CONTACT_FORM_GUID,
-  HS_MARKETING_SUBSCRIPTION_TYPE_ID,
-  submitHubSpotForm,
-} from "@/lib/hubspot";
+import { TURNSTILE_PENDING_MESSAGE, submitForm } from "@/lib/formsEndpoint";
+import { FORM_PATHS, buildContactSalesRequest, type DataToStore } from "@/lib/formRequests";
+import { getVisitSource } from "@/lib/visitSource";
 import { validateFields, hasErrors, focusFirstInvalid, type FieldErrors } from "@/lib/formValidation";
 
 /** Partners have their own application; point them there before the sales form. */
 const PARTNER_APPLY_HREF = "/partners/apply";
 
-// Values are the HubSpot dropdown options (hyphenated); labels use en dashes.
-const DATA_OPTIONS = [
+// Values are what the forms endpoint accepts (hyphenated); labels use en dashes.
+const DATA_OPTIONS: { value: DataToStore; label: string }[] = [
   { value: "0-1 TB", label: "0–1 TB" },
   { value: "1-10 TB", label: "1–10 TB" },
   { value: "10-100 TB", label: "10–100 TB" },
@@ -44,14 +43,17 @@ const ContactSales = () => {
     company: "",
     email: "",
     dataStorage: "",
-    consent: false,
+    website: "",
+    marketingOptIn: false,
   });
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<FieldErrors<ContactField>>({});
 
-  const set = (key: ContactField) => (
+  const set = (key: ContactField | "website") => (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -72,37 +74,24 @@ const ContactSales = () => {
       focusFirstInvalid(e.currentTarget);
       return;
     }
+    if (!turnstileToken) {
+      setError(TURNSTILE_PENDING_MESSAGE.en);
+      return;
+    }
     setLoading(true);
     setError(null);
 
-    const result = await submitHubSpotForm({
-      formGuid: HS_CONTACT_FORM_GUID,
-      pageName: "Contact Sales",
-      fields: [
-        { objectTypeId: "0-1", name: "firstname", value: form.firstname },
-        { objectTypeId: "0-1", name: "lastname", value: form.lastname },
-        { objectTypeId: "0-1", name: "company", value: form.company },
-        { objectTypeId: "0-1", name: "email", value: form.email },
-        { objectTypeId: "0-1", name: "how_much_data_are_you_looking_to_store", value: form.dataStorage },
-      ],
-      legalConsentOptions: {
-        consent: {
-          consentToProcess: true,
-          text: "By clicking submit, you consent to allow Fil One to store and process the information submitted.",
-          communications: [
-            {
-              value: form.consent,
-              subscriptionTypeId: HS_MARKETING_SUBSCRIPTION_TYPE_ID,
-              text: "I agree to receive other communications from Fil One.",
-            },
-          ],
-        },
-      },
-    });
+    const result = await submitForm(
+      FORM_PATHS.contactSales,
+      buildContactSalesRequest(form, "en", turnstileToken, getVisitSource()),
+      "en",
+    );
 
     setLoading(false);
-    if (!result.ok) {
+    if ("error" in result) {
       setError(result.error);
+      // A token works once, so a retry needs a new one.
+      setTurnstileReset((n) => n + 1);
       return;
     }
     setSubmitted(true);
@@ -143,7 +132,7 @@ const ContactSales = () => {
               Our team will review your message and get back to you shortly.
             </FormSuccess>
           ) : (
-            <form onSubmit={handleSubmit} data-hs-do-not-collect="true" className="flex flex-col gap-6" noValidate>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
 
               {/* First / Last name row */}
               <div className="grid grid-cols-2 gap-4">
@@ -200,6 +189,22 @@ const ContactSales = () => {
                 error={errors.dataStorage}
               />
 
+              {/* Honeypot: kept off screen and out of the tab order, so only a
+                  bot that fills every input sets it. */}
+              <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+                <label>
+                  Website
+                  <input
+                    type="text"
+                    name="website"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={form.website}
+                    onChange={set("website")}
+                  />
+                </label>
+              </div>
+
               <div className="h-px w-full bg-black/[0.07]" />
 
               {/* Consent text */}
@@ -208,8 +213,8 @@ const ContactSales = () => {
               </p>
 
               <Checkbox
-                checked={form.consent}
-                onChange={(checked) => setForm((f) => ({ ...f, consent: checked }))}
+                checked={form.marketingOptIn}
+                onChange={(checked) => setForm((f) => ({ ...f, marketingOptIn: checked }))}
               >
                 I agree to receive other communications from Fil One.
               </Checkbox>
@@ -219,6 +224,12 @@ const ContactSales = () => {
                 <a href="/privacy" className="text-zinc-500 underline">Privacy Policy</a>.
                 {" "}By clicking submit, you consent to allow Fil One to store and process the information submitted.
               </p>
+
+              <TurnstileWidget
+                action={FORM_PATHS.contactSales}
+                onToken={setTurnstileToken}
+                resetSignal={turnstileReset}
+              />
 
               {/* Submit */}
               <div className="flex flex-col gap-2 pt-1">
