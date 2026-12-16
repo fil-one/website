@@ -9,26 +9,23 @@ import {
 import type { VisitSource } from "@/lib/visitSource";
 
 /**
- * The client-side encryption beta waitlist form's side of the forms endpoint
- * (POST /api/forms/encryption-beta-waitlist in the fil-one repo). filone.com
- * proxies /api/forms/* to the console's API (vercel.json), so the browser
- * posts to its own origin.
+ * The client-side encryption beta waitlist form's side of its endpoint, the
+ * Vercel function at api/forms/encryption-beta-waitlist.ts.
  */
 
 const WAITLIST_PATH = "encryption-beta-waitlist";
 export const WAITLIST_ENDPOINT = `${FORMS_ENDPOINT_BASE}/${WAITLIST_PATH}`;
 
 /**
- * The Turnstile action the endpoint checks, so a token solved on another form
- * is refused there. Must match WAITLIST_TURNSTILE_ACTION in the fil-one repo.
+ * The Turnstile action the widget sets and the endpoint checks, so a token
+ * solved on another form is refused there.
  */
 export const WAITLIST_TURNSTILE_ACTION = "encryption-beta-waitlist";
 
 /**
  * The privacy text the site's other forms show (ContactSales, HostApplyPage).
- * The endpoint stores its own copies of the consent and opt-in sentences with
- * each signup (FORM_CONSENT_TEXT and MARKETING_OPT_IN_TEXT in the fil-one
- * repo), so they change together.
+ * The endpoints store these sentences with each submission in Attio, so the
+ * record says what the person agreed to.
  */
 export const WAITLIST_CONSENT_TEXT =
   "By clicking submit, you consent to allow Fil One to store and process the information submitted.";
@@ -45,7 +42,10 @@ export interface WaitlistFields {
   marketingOptIn: boolean;
 }
 
-/** The body the endpoint accepts. It refuses any key not listed here. */
+/**
+ * The body the endpoint accepts (WaitlistRequestSchema in
+ * api/_lib/encryptionBetaWaitlist.ts). It refuses any key not listed here.
+ */
 export interface WaitlistRequest extends CommonFormRequest {
   email: string;
   name: string;
