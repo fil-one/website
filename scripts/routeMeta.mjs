@@ -210,4 +210,9 @@ export const ROUTE_META = {
     description:
       "Request Fil One security documents for your review, including our data processing agreement (DPA) and a Business Associate Agreement (BAA).",
   },
+  "/waitlist/client-side-encryption": {
+    title: "Client-side encryption beta waitlist · Fil One",
+    description:
+      "Join the waitlist for the Fil One client-side encryption beta: files encrypted on your machine before upload, with keys you hold.",
+  },
 };

@@ -232,5 +232,10 @@
       "destination": "/",
       "permanent": true
     }
-  ]
+  ],
+  "functions": {
+    "api/forms/*.ts": {
+      "maxDuration": 30
+    }
+  }
 }
