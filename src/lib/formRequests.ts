@@ -9,23 +9,16 @@ import type { VisitSource } from "@/lib/visitSource";
 
 /**
  * Request bodies for the site's forms, one builder per form, each posted with
- * submitForm (src/lib/formsEndpoint.ts). The endpoint's schemas live in the
- * fil-one repo and refuse unknown keys, so each body lists exactly the keys
- * its schema accepts. Strings are trimmed, and optional ones left out when
- * empty.
+ * submitForm (src/lib/formsEndpoint.ts). The endpoint's schemas
+ * (api/_lib/leadForms.ts) refuse unknown keys, so each body lists exactly the
+ * keys its schema accepts. Strings are trimmed, and optional ones left out
+ * when empty.
  *
- * Each form's Turnstile action ties its token to that form; the endpoint
- * refuses a token solved on another form. The path and the action are the
- * same string for every form here.
+ * Each form's path is also its Turnstile action (FORM_PATHS in
+ * formContract.ts).
  */
 
-export const FORM_PATHS = {
-  contactSales: "contact-sales",
-  partnerApply: "partner-apply",
-  hostApply: "host-apply",
-  trustRequest: "trust-request",
-  support: "support",
-} as const;
+export { FORM_PATHS } from "./formContract";
 
 /** Names every form's state shares. */
 interface ContactNameFields extends CommonFormFields {

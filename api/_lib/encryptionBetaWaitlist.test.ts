@@ -26,7 +26,12 @@ function buildConfig(overrides: Partial<FormsConfig> = {}): FormsConfig {
     attioApiKey: "any-attio-key",
     sendGridApiKey: "any-sendgrid-key",
     sendGridMarketingListId: "any-list",
-    sendGridWaitlistTemplateId: "any-template",
+    sendGridTemplateIds: {
+      encryptionBetaWaitlist: "any-template",
+      trustRequest: undefined,
+      partnerApply: undefined,
+      hostApply: undefined,
+    },
     ...overrides,
   };
 }
@@ -144,7 +149,10 @@ describe("joinEncryptionBetaWaitlist", () => {
 
     expect(attio.assertPerson).toHaveBeenCalledWith(
       "any-attio-key",
-      expect.objectContaining({ email: "ada@example.com", name: "Ada Lovelace" }),
+      expect.objectContaining({
+        email: "ada@example.com",
+        firstValues: expect.objectContaining({ name: "Ada Lovelace" }),
+      }),
     );
     expect(attio.addListEntry).toHaveBeenCalledWith("any-attio-key", WAITLIST_ATTIO_LIST, "any-record");
     expect(attio.addPersonNote).toHaveBeenCalledWith(
@@ -161,7 +169,7 @@ describe("joinEncryptionBetaWaitlist", () => {
     });
   });
 
-  it("records the consent time and where the visitor came from on the person", async () => {
+  it("records the consent time on the person, and where the visitor came from only where Attio has none", async () => {
     await submit(
       buildSubmission({
         source: {
@@ -177,11 +185,13 @@ describe("joinEncryptionBetaWaitlist", () => {
     expect(attio.assertPerson).toHaveBeenCalledWith(
       "any-attio-key",
       expect.objectContaining({
-        attributes: expect.objectContaining({
-          consentAt: "2026-12-09T12:00:00.000Z",
-          landingPage: "https://filone.com/any-page",
-          referrer: "https://any-referrer.example/",
-          utmCampaign: "any-campaign",
+        attributes: expect.objectContaining({ consentAt: "2026-12-09T12:00:00.000Z" }),
+        firstValues: expect.objectContaining({
+          attributes: expect.objectContaining({
+            landingPage: "https://filone.com/any-page",
+            referrer: "https://any-referrer.example/",
+            utmCampaign: "any-campaign",
+          }),
         }),
       }),
     );
@@ -302,7 +312,17 @@ describe("joinEncryptionBetaWaitlist", () => {
 
   it.each([
     ["no SendGrid key", { sendGridApiKey: undefined }],
-    ["no template", { sendGridWaitlistTemplateId: undefined }],
+    [
+      "no template",
+      {
+        sendGridTemplateIds: {
+          encryptionBetaWaitlist: undefined,
+          trustRequest: undefined,
+          partnerApply: undefined,
+          hostApply: undefined,
+        },
+      },
+    ],
   ])("sends no email with %s", async (_case, overrides) => {
     await submit(buildSubmission(), buildConfig(overrides));
 

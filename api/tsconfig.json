@@ -6,7 +6,8 @@
     "module": "ESNext",
     "skipLibCheck": true,
 
-    /* Bundler mode, as Vercel compiles each function itself */
+    /* Bundler mode. Vercel compiles each function with the tsconfig.json
+       nearest to it, so this file also sets how strictly it checks them. */
     "moduleResolution": "bundler",
     "isolatedModules": true,
     "moduleDetection": "force",
@@ -15,10 +16,10 @@
     "strict": true,
     "noFallthroughCasesInSwitch": true,
 
-    "baseUrl": ".",
+    "baseUrl": "..",
     "paths": {
       "@/*": ["./src/*"]
     }
   },
-  "include": ["api"]
+  "include": ["."]
 }

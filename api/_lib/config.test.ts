@@ -11,7 +11,10 @@ describe("readFormsConfig", () => {
         ATTIO_API_KEY: "any-attio-key",
         SENDGRID_API_KEY: "any-sendgrid-key",
         SENDGRID_MARKETING_LIST_ID: "any-list",
-        SENDGRID_WAITLIST_TEMPLATE_ID: "any-template",
+        SENDGRID_WAITLIST_TEMPLATE_ID: "any-waitlist-template",
+        SENDGRID_TRUST_REQUEST_TEMPLATE_ID: "any-trust-template",
+        SENDGRID_PARTNER_APPLY_TEMPLATE_ID: "any-partner-template",
+        SENDGRID_HOST_APPLY_TEMPLATE_ID: "any-host-template",
       }),
     ).toStrictEqual({
       isProduction: true,
@@ -19,7 +22,12 @@ describe("readFormsConfig", () => {
       attioApiKey: "any-attio-key",
       sendGridApiKey: "any-sendgrid-key",
       sendGridMarketingListId: "any-list",
-      sendGridWaitlistTemplateId: "any-template",
+      sendGridTemplateIds: {
+        encryptionBetaWaitlist: "any-waitlist-template",
+        trustRequest: "any-trust-template",
+        partnerApply: "any-partner-template",
+        hostApply: "any-host-template",
+      },
     });
   });
 

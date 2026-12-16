@@ -7,30 +7,25 @@ import {
   type FormResult,
 } from "@/lib/formsEndpoint";
 import type { VisitSource } from "@/lib/visitSource";
+import { FORM_CONSENT_TEXT, FORM_MARKETING_OPT_IN_TEXT, FORM_PATHS } from "./formContract";
 
 /**
  * The client-side encryption beta waitlist form's side of its endpoint, the
  * Vercel function at api/forms/encryption-beta-waitlist.ts.
  */
 
-const WAITLIST_PATH = "encryption-beta-waitlist";
+const WAITLIST_PATH = FORM_PATHS.encryptionBetaWaitlist;
 export const WAITLIST_ENDPOINT = `${FORMS_ENDPOINT_BASE}/${WAITLIST_PATH}`;
 
 /**
  * The Turnstile action the widget sets and the endpoint checks, so a token
  * solved on another form is refused there.
  */
-export const WAITLIST_TURNSTILE_ACTION = "encryption-beta-waitlist";
+export const WAITLIST_TURNSTILE_ACTION = WAITLIST_PATH;
 
-/**
- * The privacy text the site's other forms show (ContactSales, HostApplyPage).
- * The endpoints store these sentences with each submission in Attio, so the
- * record says what the person agreed to.
- */
-export const WAITLIST_CONSENT_TEXT =
-  "By clicking submit, you consent to allow Fil One to store and process the information submitted.";
-export const WAITLIST_MARKETING_OPT_IN_TEXT =
-  "I agree to receive other communications from Fil One.";
+/** The privacy text the site's other forms show (ContactSales, HostApplyPage). */
+export const WAITLIST_CONSENT_TEXT = FORM_CONSENT_TEXT;
+export const WAITLIST_MARKETING_OPT_IN_TEXT = FORM_MARKETING_OPT_IN_TEXT;
 
 export interface WaitlistFields {
   name: string;

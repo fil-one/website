@@ -2,9 +2,8 @@ import type { FormLang } from "@/lib/formValidation";
 import type { VisitSource } from "@/lib/visitSource";
 
 /**
- * The site's side of the forms endpoint (POST /api/forms/<form> in the fil-one
- * repo). filone.com proxies /api/forms/* to the console's API (vercel.json),
- * so the browser posts to its own origin. Each form builds its body in
+ * The site's side of the forms endpoints, the Vercel functions at
+ * POST /api/forms/<form> (api/forms/). Each form builds its body in
  * src/lib/formRequests.ts (or encryptionBetaWaitlist.ts) and posts it here.
  */
 

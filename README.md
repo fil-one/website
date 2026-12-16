@@ -73,7 +73,7 @@ When copy changes a claim, also update `public/llms.txt` and `public/llms-full.t
 
 ## Forms
 
-Marketing forms post to the forms endpoint on this origin (`/api/forms/<form>`, which `vercel.json` proxies to the console's API):
+Marketing forms post to Vercel functions on this origin, at `/api/forms/<form>`:
 
 - **Contact Sales**: `/contact-sales` and `/lp/es/contacto`
 - **Support**: `/support` and `/lp/es/soporte`
@@ -83,6 +83,10 @@ Marketing forms post to the forms endpoint on this origin (`/api/forms/<form>`, 
 - **Encryption beta waitlist**: `/waitlist/client-side-encryption`
 
 The shared client is `src/lib/formsEndpoint.ts`; each form's request body is built in `src/lib/formRequests.ts` (the waitlist's in `src/lib/encryptionBetaWaitlist.ts`). The endpoint refuses unknown keys, so a body must match its schema exactly. Every form renders `TurnstileWidget` with its own action (the same string as its path) and a hidden `website` honeypot input.
+
+The functions are in `api/forms/`: `[form].ts` serves the lead forms listed in `api/_lib/leadForms.ts`, and `encryption-beta-waitlist.ts` the waitlist. Their code is in `api/_lib/`, which Vercel doesn't deploy as functions, and tests sit beside it. Each submission is saved to Attio, the forms that send a follow-up do so from a SendGrid dynamic template, and a visitor who opts in joins the SendGrid Marketing list. `src/lib/formContract.ts` holds what the pages and functions share; it imports nothing, because the functions can't resolve the `@/` alias.
+
+The functions read their keys from Vercel environment variables, set for Production only so previews write nothing and send nothing: `TURNSTILE_SECRET_KEY`, `ATTIO_API_KEY`, `SENDGRID_API_KEY`, `SENDGRID_MARKETING_LIST_ID`, and the template IDs `SENDGRID_WAITLIST_TEMPLATE_ID`, `SENDGRID_TRUST_REQUEST_TEMPLATE_ID`, `SENDGRID_PARTNER_APPLY_TEMPLATE_ID` and `SENDGRID_HOST_APPLY_TEMPLATE_ID`. Previews use Cloudflare's testing Turnstile secret.
 
 ### Blog
 
