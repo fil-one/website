@@ -233,10 +233,9 @@
       "permanent": true
     }
   ],
-  "rewrites": [
-    {
-      "source": "/api/forms/:path*",
-      "destination": "https://app.filone.com/api/forms/:path*"
+  "functions": {
+    "api/forms/*.ts": {
+      "maxDuration": 30
     }
-  ]
+  }
 }
