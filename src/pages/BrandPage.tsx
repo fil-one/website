@@ -1,5 +1,5 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
-import { Check, Copy, DownloadSimple } from "@phosphor-icons/react";
+import { ArrowUpRight, Check, Copy, DownloadSimple } from "@phosphor-icons/react";
 import PlatformNavbar from "@/components/PlatformNavbar";
 import Footer from "@/components/Footer";
 import Hero from "@/components/Hero";
@@ -41,6 +41,74 @@ const BRAND_COLOR = [
   { format: "OKLCH", value: "oklch(64.93% 0.193 251.78)" },
 ];
 
+interface BrandFont {
+  name: string;
+  role: string;
+  use: string;
+  /** Tailwind family class, so the specimen renders in the real font. */
+  family: string;
+  /** The CSS font-family stack to copy. */
+  css: string;
+  weights: { value: number; label: string }[];
+  /** Where to get the font; every one is free under the SIL Open Font License 1.1. */
+  href: string;
+  source: string;
+  /** How the shared specimen quote is set in this font, matching its role on the site. */
+  sampleClass: string;
+}
+
+/** The specimen every card sets: the opening of the Filecoin whitepaper's abstract. */
+const SPECIMEN =
+  "The internet is in the middle of a revolution: centralized proprietary services are being replaced with decentralized open ones";
+
+const FONTS: BrandFont[] = [
+  {
+    name: "Aspekta",
+    role: "Headings",
+    use: "Headlines, section titles, and large numbers. Medium (500) is our heading weight.",
+    family: "font-display",
+    css: "font-family: 'Aspekta', sans-serif;",
+    weights: [
+      { value: 400, label: "Regular" },
+      { value: 500, label: "Medium" },
+      { value: 700, label: "Bold" },
+      { value: 800, label: "ExtraBold" },
+    ],
+    href: "https://github.com/ivodolenc/aspekta",
+    source: "GitHub",
+    sampleClass: "text-h3 font-medium leading-[1.2] tracking-[-0.01em] text-zinc-950",
+  },
+  {
+    name: "Funnel Sans",
+    role: "Body",
+    use: "Paragraphs, buttons, navigation, and interface copy.",
+    family: "font-sans",
+    css: "font-family: 'Funnel Sans', sans-serif;",
+    weights: [
+      { value: 400, label: "Regular" },
+      { value: 500, label: "Medium" },
+      { value: 600, label: "SemiBold" },
+    ],
+    href: "https://fonts.google.com/specimen/Funnel+Sans",
+    source: "Google Fonts",
+    sampleClass: "text-body-lg leading-[1.55] text-zinc-800",
+  },
+  {
+    name: "DM Mono",
+    role: "Labels and code",
+    use: "Eyebrow labels, tags, code, and technical values.",
+    family: "font-mono",
+    css: "font-family: 'DM Mono', monospace;",
+    weights: [
+      { value: 400, label: "Regular" },
+      { value: 500, label: "Medium" },
+    ],
+    href: "https://fonts.google.com/specimen/DM+Mono",
+    source: "Google Fonts",
+    sampleClass: "text-body-sm leading-[1.6] text-zinc-800",
+  },
+];
+
 const CARD = "rounded-2xl border border-black/[0.07] bg-white shadow-elevated-sm overflow-hidden";
 
 /** The page's sections, in order; drives the sticky side nav. */
@@ -48,6 +116,7 @@ const SECTIONS: { id: string; nav: string }[] = [
   { id: "logo", nav: "Logo" },
   { id: "symbol", nav: "Symbol" },
   { id: "color", nav: "Brand color" },
+  { id: "typography", nav: "Typography" },
 ];
 
 /** Copies `value` and briefly confirms; the live region announces it to screen readers. */
@@ -124,6 +193,52 @@ const AssetCard = ({ asset, aspect }: { asset: AssetVariant; aspect: string }) =
   </div>
 );
 
+const FontCard = ({ font }: { font: BrandFont }) => (
+  <div className={`${CARD} grid grid-cols-1 md:grid-cols-[1.4fr_1fr]`}>
+    <div className={`flex flex-col justify-between gap-8 border-b border-black/[0.07] bg-zinc-50 p-6 md:border-b-0 md:border-r md:p-8 ${font.family}`}>
+      <span aria-hidden="true" className="text-[88px] font-medium leading-none tracking-[-0.02em] text-zinc-950 md:text-[112px]">
+        Aa
+      </span>
+      <p className={`m-0 max-w-[460px] ${font.sampleClass}`} aria-hidden="true">
+        {SPECIMEN}
+      </p>
+    </div>
+    <div className="flex flex-col gap-5 p-6 md:p-8">
+      <div className="flex flex-col gap-1">
+        <span className="font-mono text-eyebrow font-medium uppercase tracking-[0.08em] text-zinc-500">{font.role}</span>
+        <h3 className="m-0 font-display text-h4 font-medium text-zinc-950">{font.name}</h3>
+        <p className="m-0 font-sans text-body-sm leading-[1.5] text-zinc-600">{font.use}</p>
+      </div>
+      <ul className={`m-0 flex list-none flex-col gap-1.5 p-0 ${font.family}`} aria-label={`${font.name} weights`}>
+        {font.weights.map((w) => (
+          <li key={w.value} className="flex items-baseline justify-between gap-4 text-body text-zinc-950" style={{ fontWeight: w.value }}>
+            <span>{w.label}</span>
+            <span className="font-mono text-small font-normal text-zinc-500">{w.value}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-auto flex flex-wrap gap-2">
+        <a
+          href={font.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Get ${font.name} on ${font.source} (opens in a new tab)`}
+          className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.1] px-3 py-1.5 font-sans text-small font-medium text-zinc-700 no-underline transition-colors hover:border-black/[0.2] hover:bg-zinc-50"
+        >
+          <Icon icon={ArrowUpRight} size={14} />
+          {font.source}
+        </a>
+        <CopyButton
+          value={font.css}
+          label={`Copy ${font.name} CSS font-family`}
+          text="Copy CSS"
+          className="border border-black/[0.1] text-zinc-700 hover:bg-zinc-50"
+        />
+      </div>
+    </div>
+  </div>
+);
+
 /** One section beside the side nav; a hairline separates it from the one above, as on /workloads. */
 const BrandSection = ({ id, title, sub, first = false, children }: { id: string; title: string; sub: string; first?: boolean; children: ReactNode }) => (
   <section id={id} aria-labelledby={`${id}-heading`} className={`flex scroll-mt-header-md flex-col gap-10 py-14 md:py-20 ${first ? "!pt-14" : "border-t border-black/[0.07]"}`}>
@@ -186,7 +301,7 @@ const BrandPage = () => {
           grid
           badge={<Pill>Brand kit</Pill>}
           title={<>Everything you need to <span className="text-brand-500">show Fil One</span></>}
-          description="Our logo, symbol, and brand color for anyone writing about Fil One, building on it, or partnering with us. Download the full kit or grab individual files below."
+          description="Our logo, symbol, brand color, and fonts for anyone writing about Fil One, building on it, or partnering with us. Download the full kit or grab individual files below."
           titleMaxWidth={640}
           descriptionMaxWidth={580}
           ctas={[
@@ -259,6 +374,14 @@ const BrandPage = () => {
                       </div>
                     ))}
                   </dl>
+                </div>
+              </BrandSection>
+
+              <BrandSection id="typography" title="Typography" sub="Three typefaces, all free to use under the SIL Open Font License.">
+                <div className="flex flex-col gap-4">
+                  {FONTS.map((font) => (
+                    <FontCard key={font.name} font={font} />
+                  ))}
                 </div>
               </BrandSection>
             </div>
