@@ -18,6 +18,11 @@ import {
   FormError,
 } from "@/components/FormControls";
 import {
+  FORM_CONSENT_TEXT,
+  FORM_MARKETING_OPT_IN_TEXT,
+  FORM_MAX_LENGTHS,
+} from "@/lib/formContract";
+import {
   TURNSTILE_FAILED_MESSAGE,
   TURNSTILE_PENDING_MESSAGE,
   submitForm,
@@ -162,7 +167,7 @@ const TrustRequestPage = () => {
               We'll send your documents to {form.email} within a few business days.
             </FormSuccess>
           ) : (
-            <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
+            <form onSubmit={handleSubmit} data-hs-do-not-collect="true" className="flex flex-col gap-6" noValidate>
 
               <CheckboxField
                 legend="Which documents do you need?"
@@ -181,6 +186,7 @@ const TrustRequestPage = () => {
                   required
                   type="text"
                   autoComplete="given-name"
+                  maxLength={FORM_MAX_LENGTHS.firstName}
                   value={form.firstname}
                   onChange={set("firstname")}
                   placeholder="Jane"
@@ -191,6 +197,7 @@ const TrustRequestPage = () => {
                   required
                   type="text"
                   autoComplete="family-name"
+                  maxLength={FORM_MAX_LENGTHS.lastName}
                   value={form.lastname}
                   onChange={set("lastname")}
                   placeholder="Smith"
@@ -203,6 +210,7 @@ const TrustRequestPage = () => {
                 required
                 type="text"
                 autoComplete="organization"
+                maxLength={FORM_MAX_LENGTHS.company}
                 value={form.company}
                 onChange={set("company")}
                 placeholder="Acme Inc."
@@ -214,6 +222,7 @@ const TrustRequestPage = () => {
                 required
                 type="email"
                 autoComplete="email"
+                maxLength={FORM_MAX_LENGTHS.email}
                 value={form.email}
                 onChange={set("email")}
                 placeholder="jane@acme.com"
@@ -223,6 +232,7 @@ const TrustRequestPage = () => {
               <TextAreaField
                 label="Anything else we should know?"
                 rows={4}
+                maxLength={FORM_MAX_LENGTHS.longAnswer}
                 value={form.note}
                 onChange={set("note")}
                 placeholder="For example, your company's legal entity name"
@@ -251,13 +261,13 @@ const TrustRequestPage = () => {
                 checked={form.marketingOptIn}
                 onChange={(checked) => setForm((f) => ({ ...f, marketingOptIn: checked }))}
               >
-                I agree to receive other communications from Fil One.
+                {FORM_MARKETING_OPT_IN_TEXT.en}
               </Checkbox>
 
               <p className="font-sans font-normal text-[12.5px] leading-[1.7] text-zinc-500">
                 You can unsubscribe at any time. For more information, review our{" "}
                 <a href="/privacy" className="text-zinc-500 underline">Privacy Policy</a>.
-                {" "}By clicking submit, you consent to allow Fil One to store and process the information submitted.
+                {" "}{FORM_CONSENT_TEXT.en}
               </p>
 
               <TurnstileWidget

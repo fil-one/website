@@ -10,6 +10,7 @@ import {
   checkSubmission,
   commonFormFields,
   errorResponse,
+  getGreetingName,
   sourceAttributes,
 } from "./formSubmission.js";
 import { addMarketingContact, sendTemplateEmail } from "./sendgrid.js";
@@ -103,7 +104,7 @@ async function recordSignup(
       // opt-in the person gave on another one.
       marketingOptInAt: submission.marketingOptIn ? now.toISOString() : undefined,
     },
-    firstValues: { name: submission.name, attributes: sourceAttributes(source) },
+    firstValues: { name: splitName(submission.name), attributes: sourceAttributes(source) },
   });
 
   const isFirstSignup = !(await hasListEntry(apiKey, WAITLIST_ATTIO_LIST, personId));
@@ -125,9 +126,9 @@ async function recordSignup(
       [
         ...(submission.company ? [`Company: ${submission.company}`] : []),
         ...(source.landingPage ? [`Signed up from: ${source.landingPage}`] : []),
-        `Consent given ${now.toISOString()}: "${FORM_CONSENT_TEXT}"`,
+        `Consent given ${now.toISOString()}: "${FORM_CONSENT_TEXT.en}"`,
         ...(submission.marketingOptIn
-          ? [`Opted in ${now.toISOString()}: "${FORM_MARKETING_OPT_IN_TEXT}"`]
+          ? [`Opted in ${now.toISOString()}: "${FORM_MARKETING_OPT_IN_TEXT.en}"`]
           : []),
       ].join("\n\n"),
     );
@@ -138,23 +139,6 @@ async function recordSignup(
     });
   }
   return isFirstSignup;
-}
-
-/** Longer than nearly every first name, and too short to carry a message. */
-const MAX_GREETING_NAME_LENGTH = 40;
-
-/**
- * The first name to greet the person by, or an empty string when what they typed
- * could be more than a name. Nobody has confirmed the address yet, so the email
- * may reach a stranger: mail apps turn text such as "evil.example/x" into a link.
- */
-export function getGreetingName(name: string): string {
-  const { firstName } = splitName(name);
-  const isUnsafe =
-    /[\r\n\u2028\u2029]/.test(name) ||
-    /[/:.@]/.test(firstName) ||
-    firstName.length > MAX_GREETING_NAME_LENGTH;
-  return isUnsafe ? "" : firstName;
 }
 
 async function sendConfirmation(submission: WaitlistSubmission, config: FormsConfig) {

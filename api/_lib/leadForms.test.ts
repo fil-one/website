@@ -10,7 +10,10 @@ const attio = vi.hoisted(() => ({
 const verifyTurnstileToken = vi.hoisted(() => vi.fn());
 const sendgrid = vi.hoisted(() => ({ sendTemplateEmail: vi.fn(), addMarketingContact: vi.fn() }));
 
-vi.mock("./attio.js", () => attio);
+vi.mock("./attio.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./attio.js")>()),
+  ...attio,
+}));
 vi.mock("./turnstile.js", () => ({ verifyTurnstileToken }));
 vi.mock("./sendgrid.js", () => sendgrid);
 
@@ -200,7 +203,7 @@ describe("submitLeadForm", () => {
         marketingOptInAt: "2026-12-09T12:00:00.000Z",
       },
       firstValues: {
-        name: "Ada Lovelace",
+        name: { firstName: "Ada", lastName: "Lovelace" },
         attributes: {
           jobTitle: "any-title",
           landingPage: "https://filone.com/any-page",
@@ -229,6 +232,49 @@ describe("submitLeadForm", () => {
         "First page of the visit: https://filone.com/any-page",
         'Consent given 2026-12-09T12:00:00.000Z: "By clicking submit, you consent to allow Fil One to store and process the information submitted."',
       ].join("\n\n"),
+    );
+  });
+
+  it("keeps a first name of two words whole", async () => {
+    await submit(
+      "contact-sales",
+      bodyFor("contact-sales", { firstName: "María José", lastName: "García López" }),
+    );
+
+    expect(attio.assertPerson).toHaveBeenCalledWith(
+      "any-attio-key",
+      expect.objectContaining({
+        firstValues: expect.objectContaining({
+          name: { firstName: "María José", lastName: "García López" },
+        }),
+      }),
+    );
+  });
+
+  it.each([
+    ["contact-sales", "es", "Al hacer clic en enviar, consientes", "Acepto recibir otras"],
+    ["support", "es", "Al hacer clic en enviar, consientes", "Acepto recibir otras"],
+    ["contact-sales", "en", "By clicking submit, you consent", "I agree to receive other"],
+    ["support", "en", "By clicking submit, you consent", "I agree to receive other"],
+  ] as const)(
+    "records the consent and opt-in text the visitor saw on %s in %s",
+    async (form, language, consent, optIn) => {
+      await submit(form, bodyFor(form, { language, marketingOptIn: true }));
+
+      expect(attio.addPersonNote).toHaveBeenCalledWith(
+        "any-attio-key",
+        "any-record",
+        expect.any(String),
+        expect.stringMatching(new RegExp(`Consent given .*"${consent}[^]*Opted in .*"${optIn}`)),
+      );
+    },
+  );
+
+  it("sends the follow-up without a name when the one typed could be a link", async () => {
+    await submit("trust-request", bodyFor("trust-request", { firstName: "evil.example/x" }));
+
+    expect(sendgrid.sendTemplateEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { firstName: "" } }),
     );
   });
 

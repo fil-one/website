@@ -33,8 +33,10 @@ src/
 ├── lib/
 │   ├── pricing.ts      # Prices and competitor rates (pricing.constants.mjs holds the raw numbers)
 │   ├── encryptionBetaWaitlist.ts # The waitlist form's side of its function
-│   ├── visitSource.ts  # First page, referrer and UTM tags sent with that form
-│   ├── hubspot.ts      # Portal ID, form GUIDs, Forms API submit helper
+│   ├── visitSource.ts  # First page, referrer and UTM tags sent with every form
+│   ├── formContract.ts # What the forms' pages and functions share
+│   ├── formRequests.ts # Request bodies of the lead forms
+│   ├── formsEndpoint.ts # Posts a form to its function, and the error messages
 │   ├── console-url.ts  # Host-aware console links (see "Demo-alias domain")
 │   ├── s3-endpoint.ts  # S3 endpoint quoted in code samples
 │   ├── i18n.ts         # English/Spanish copy for the shared navbar and footer
@@ -87,11 +89,11 @@ Marketing forms post to Vercel functions on this origin, at `/api/forms/<form>`:
 - **Trust document request**: `/trust/request`
 - **Encryption beta waitlist**: `/waitlist/client-side-encryption`
 
-The shared client is `src/lib/formsEndpoint.ts`; each form's request body is built in `src/lib/formRequests.ts` (the waitlist's in `src/lib/encryptionBetaWaitlist.ts`). The endpoint refuses unknown keys, so a body must match its schema exactly. Every form renders `TurnstileWidget` with its own action (the same string as its path) and a hidden `website` honeypot input.
+The shared client is `src/lib/formsEndpoint.ts`; each form's request body is built in `src/lib/formRequests.ts` (the waitlist's in `src/lib/encryptionBetaWaitlist.ts`). The endpoint refuses unknown keys, so a body must match its schema exactly. Every form renders `TurnstileWidget` with its own action (the same string as its path) and a hidden `extraDetails` honeypot input. Every `<form>` also needs `data-hs-do-not-collect="true"` for as long as `index.html` loads the HubSpot tracking script, or HubSpot collects the submission too.
 
 The functions are in `api/forms/`: `[form].ts` serves the lead forms listed in `api/_lib/leadForms.ts`, and `encryption-beta-waitlist.ts` the waitlist. Their code is in `api/_lib/`, which Vercel doesn't deploy as functions, and tests sit beside it. Each submission is saved to Attio, the forms that send a follow-up do so from a SendGrid dynamic template, and a visitor who opts in joins the SendGrid Marketing list. `src/lib/formContract.ts` holds what the pages and functions share; it imports nothing, because the functions can't resolve the `@/` alias.
 
-The functions read their keys from Vercel environment variables, set for Production only so previews write nothing and send nothing: `TURNSTILE_SECRET_KEY`, `ATTIO_API_KEY`, `SENDGRID_API_KEY`, `SENDGRID_MARKETING_LIST_ID`, and the template IDs `SENDGRID_WAITLIST_TEMPLATE_ID`, `SENDGRID_TRUST_REQUEST_TEMPLATE_ID`, `SENDGRID_PARTNER_APPLY_TEMPLATE_ID` and `SENDGRID_HOST_APPLY_TEMPLATE_ID`. Previews use Cloudflare's testing Turnstile secret.
+The variables the functions read are listed under [Form functions](#form-functions).
 
 ### Blog
 
@@ -105,15 +107,18 @@ Deployed on **Vercel**. Pushing to `main` triggers a production deployment autom
 
 ### Form functions
 
-The waitlist form posts to a Vercel function in `api/forms/`. Set its variables for the **Production** environment only, in **both** Vercel projects that build this repo (see below): a project without them refuses every signup on its own domains.
+The forms post to Vercel functions in `api/forms/`. Set their variables for the **Production** environment only, in **both** Vercel projects that build this repo (see below): a project without them refuses every form on its own domains.
 
 | Variable | Use |
 |---|---|
 | `VITE_TURNSTILE_SITE_KEY` | Cloudflare Turnstile site key, read at build time. Its widget must allow every hostname the two projects serve |
-| `TURNSTILE_SECRET_KEY` | The matching secret. Without it production refuses every signup |
-| `ATTIO_API_KEY` | Saves signups. Without it production refuses every signup |
-| `SENDGRID_API_KEY` | Sends the confirmation and adds opted-in people to the Marketing list |
-| `SENDGRID_WAITLIST_TEMPLATE_ID` | Dynamic template of the confirmation. `{{name}}` is a first name, and empty when the name typed isn't safe to email |
+| `TURNSTILE_SECRET_KEY` | The matching secret. Without it production refuses every form |
+| `ATTIO_API_KEY` | Saves submissions. Without it production refuses every form |
+| `SENDGRID_API_KEY` | Sends the follow-up emails and adds opted-in people to the Marketing list |
+| `SENDGRID_WAITLIST_TEMPLATE_ID` | Dynamic template of the waitlist confirmation. `{{name}}` is a first name, and empty when the name typed isn't safe to email |
+| `SENDGRID_TRUST_REQUEST_TEMPLATE_ID` | Dynamic template of the trust request follow-up. `{{firstName}}` follows the same rule as the waitlist's `{{name}}` |
+| `SENDGRID_PARTNER_APPLY_TEMPLATE_ID` | The same for the partner application |
+| `SENDGRID_HOST_APPLY_TEMPLATE_ID` | The same for the host application |
 | `SENDGRID_MARKETING_LIST_ID` | Marketing list. Without it nobody is added |
 
 Previews and local runs use Cloudflare's testing keys, which pass every check, so the functions ignore the Attio and SendGrid variables there.

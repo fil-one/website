@@ -16,6 +16,7 @@ import {
   FormSuccess,
   FormError,
 } from "@/components/FormControls";
+import { FORM_CONSENT_TEXT, FORM_MAX_LENGTHS } from "@/lib/formContract";
 import {
   TURNSTILE_FAILED_MESSAGE,
   TURNSTILE_PENDING_MESSAGE,
@@ -209,23 +210,24 @@ const SupportBcnES = () => {
               Nuestro equipo revisará tu solicitud y te responderá en breve.
             </FormSuccess>
           ) : (
-            <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
+            <form onSubmit={handleSubmit} data-hs-do-not-collect="true" className="flex flex-col gap-6" noValidate>
 
               {/* Nombre / Apellido */}
               <div className="grid grid-cols-2 gap-4">
-                <TextField label="Nombre" required type="text" value={form.firstname} onChange={set("firstname")} placeholder="Ana" error={errors.firstname} />
-                <TextField label="Apellido" type="text" value={form.lastname} onChange={set("lastname")} placeholder="García" />
+                <TextField label="Nombre" required type="text" maxLength={FORM_MAX_LENGTHS.firstName} value={form.firstname} onChange={set("firstname")} placeholder="Ana" error={errors.firstname} />
+                <TextField label="Apellido" type="text" maxLength={FORM_MAX_LENGTHS.lastName} value={form.lastname} onChange={set("lastname")} placeholder="García" />
               </div>
 
               {/* Correo / Empresa */}
               <div className="grid grid-cols-2 gap-4">
-                <TextField label="Correo electrónico" required type="email" value={form.email} onChange={set("email")} placeholder="ana@empresa.com" error={errors.email} />
-                <TextField label="Empresa" type="text" value={form.company} onChange={set("company")} placeholder="Acme Inc." />
+                <TextField label="Correo electrónico" required type="email" maxLength={FORM_MAX_LENGTHS.email} value={form.email} onChange={set("email")} placeholder="ana@empresa.com" error={errors.email} />
+                <TextField label="Empresa" type="text" maxLength={FORM_MAX_LENGTHS.company} value={form.company} onChange={set("company")} placeholder="Acme Inc." />
               </div>
 
               <TextAreaField
                 label="Descripción del ticket"
                 required
+                maxLength={FORM_MAX_LENGTHS.supportDescription}
                 value={form.content}
                 onChange={set("content")}
                 placeholder="Describe tu problema o pregunta…"
@@ -265,7 +267,7 @@ const SupportBcnES = () => {
               <p className="font-sans font-normal text-[13px] leading-[1.7] text-zinc-500">
                 Fil One necesita la información de contacto que nos proporcionas para ponerse en contacto contigo sobre nuestros productos y servicios. Puedes darte de baja de estas comunicaciones en cualquier momento. Para más información sobre cómo darte de baja, así como sobre nuestras prácticas de privacidad y nuestro compromiso de proteger tu privacidad, consulta nuestra{" "}
                 <a href="/privacy" className="text-zinc-500 underline">Política de privacidad</a>.
-                {" "}Al hacer clic en enviar, consientes que Fil One almacene y procese la información enviada.
+                {" "}{FORM_CONSENT_TEXT.es}
               </p>
 
               {/* Tiempo de respuesta */}

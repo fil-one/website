@@ -15,6 +15,11 @@ import {
   FormError,
 } from "@/components/FormControls";
 import {
+  FORM_CONSENT_TEXT,
+  FORM_MARKETING_OPT_IN_TEXT,
+  FORM_MAX_LENGTHS,
+} from "@/lib/formContract";
+import {
   TURNSTILE_FAILED_MESSAGE,
   TURNSTILE_PENDING_MESSAGE,
   submitForm,
@@ -142,24 +147,25 @@ const NeocloudApplyPage = () => {
               We'll review your details and reach out within 2 business days.
             </FormSuccess>
           ) : (
-            <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
+            <form onSubmit={handleSubmit} data-hs-do-not-collect="true" className="flex flex-col gap-6" noValidate>
 
               <div className="grid grid-cols-2 gap-4">
-                <TextField label="First name" required type="text" placeholder="Jane" value={form.firstname} onChange={set("firstname")} error={errors.firstname} />
-                <TextField label="Last name" required type="text" placeholder="Smith" value={form.lastname} onChange={set("lastname")} error={errors.lastname} />
+                <TextField label="First name" required type="text" placeholder="Jane" maxLength={FORM_MAX_LENGTHS.firstName} value={form.firstname} onChange={set("firstname")} error={errors.firstname} />
+                <TextField label="Last name" required type="text" placeholder="Smith" maxLength={FORM_MAX_LENGTHS.lastName} value={form.lastname} onChange={set("lastname")} error={errors.lastname} />
               </div>
 
-              <TextField label="Work email" required type="email" placeholder="jane@acme.com" value={form.email} onChange={set("email")} error={errors.email} />
+              <TextField label="Work email" required type="email" placeholder="jane@acme.com" maxLength={FORM_MAX_LENGTHS.email} value={form.email} onChange={set("email")} error={errors.email} />
 
               <div className="grid grid-cols-2 gap-4">
-                <TextField label="Company name" required type="text" placeholder="Acme GPU Cloud" value={form.company} onChange={set("company")} error={errors.company} />
-                <TextField label="Job title" type="text" placeholder="Head of Infrastructure" value={form.jobtitle} onChange={set("jobtitle")} />
+                <TextField label="Company name" required type="text" placeholder="Acme GPU Cloud" maxLength={FORM_MAX_LENGTHS.company} value={form.company} onChange={set("company")} error={errors.company} />
+                <TextField label="Job title" type="text" placeholder="Head of Infrastructure" maxLength={FORM_MAX_LENGTHS.jobTitle} value={form.jobtitle} onChange={set("jobtitle")} />
               </div>
 
               <TextField
                 label="Where are your GPUs located?"
                 type="text"
                 placeholder="e.g. our own facility in Frankfurt, colocation in Dallas"
+                maxLength={FORM_MAX_LENGTHS.gpuLocations}
                 value={form.gpuLocations}
                 onChange={set("gpuLocations")}
               />
@@ -181,6 +187,7 @@ const NeocloudApplyPage = () => {
 
               <TextAreaField
                 label="Tell us about your platform"
+                maxLength={FORM_MAX_LENGTHS.longAnswer}
                 value={form.message}
                 onChange={set("message")}
                 placeholder="Who your customers are, what they store today, and which workload you would start with."
@@ -211,13 +218,13 @@ const NeocloudApplyPage = () => {
               </p>
 
               <Checkbox checked={form.marketingOptIn} onChange={(checked) => setForm((f) => ({ ...f, marketingOptIn: checked }))}>
-                I agree to receive other communications from Fil One.
+                {FORM_MARKETING_OPT_IN_TEXT.en}
               </Checkbox>
 
               <p className="font-sans font-normal text-[12.5px] leading-[1.7] text-zinc-500">
                 You can unsubscribe at any time. For more information, review our{" "}
                 <a href="/privacy" className="text-zinc-500 underline">Privacy Policy</a>.
-                {" "}By clicking submit, you consent to allow Fil One to store and process the information submitted.
+                {" "}{FORM_CONSENT_TEXT.en}
               </p>
 
               <TurnstileWidget

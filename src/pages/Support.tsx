@@ -15,6 +15,7 @@ import {
   FormSuccess,
   FormError,
 } from "@/components/FormControls";
+import { FORM_CONSENT_TEXT, FORM_MAX_LENGTHS } from "@/lib/formContract";
 import {
   TURNSTILE_FAILED_MESSAGE,
   TURNSTILE_PENDING_MESSAGE,
@@ -204,7 +205,7 @@ const Support = () => {
               Our team will review your request and get back to you shortly.
             </FormSuccess>
           ) : (
-            <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
+            <form onSubmit={handleSubmit} data-hs-do-not-collect="true" className="flex flex-col gap-6" noValidate>
 
               {/* First / Last name row */}
               <div className="grid grid-cols-2 gap-4">
@@ -212,6 +213,7 @@ const Support = () => {
                   label="First name"
                   required
                   type="text"
+                  maxLength={FORM_MAX_LENGTHS.firstName}
                   value={form.firstname}
                   onChange={set("firstname")}
                   placeholder="Jane"
@@ -220,6 +222,7 @@ const Support = () => {
                 <TextField
                   label="Last name"
                   type="text"
+                  maxLength={FORM_MAX_LENGTHS.lastName}
                   value={form.lastname}
                   onChange={set("lastname")}
                   placeholder="Smith"
@@ -232,6 +235,7 @@ const Support = () => {
                   label="Email"
                   required
                   type="email"
+                  maxLength={FORM_MAX_LENGTHS.email}
                   value={form.email}
                   onChange={set("email")}
                   placeholder="jane@acme.com"
@@ -240,6 +244,7 @@ const Support = () => {
                 <TextField
                   label="Company name"
                   type="text"
+                  maxLength={FORM_MAX_LENGTHS.company}
                   value={form.company}
                   onChange={set("company")}
                   placeholder="Acme Inc."
@@ -249,6 +254,7 @@ const Support = () => {
               <TextAreaField
                 label="Ticket description"
                 required
+                maxLength={FORM_MAX_LENGTHS.supportDescription}
                 value={form.content}
                 onChange={set("content")}
                 placeholder="Describe your issue or question…"
@@ -288,7 +294,7 @@ const Support = () => {
               <p className="font-sans font-normal text-[13px] leading-[1.7] text-zinc-500">
                 Fil One needs the contact information you provide to us to contact you about our products and services. You may unsubscribe from these communications at any time. For information on how to unsubscribe, as well as our privacy practices and commitment to protecting your privacy, please review our{" "}
                 <a href="/privacy" className="text-zinc-500 underline">Privacy Policy</a>.
-                {" "}By clicking submit, you consent to allow Fil One to store and process the information submitted.
+                {" "}{FORM_CONSENT_TEXT.en}
               </p>
 
               {/* Response time */}

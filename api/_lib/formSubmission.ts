@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { PersonAttributes } from "./attio.js";
+import { splitName } from "./attio.js";
 import type { FormsConfig } from "./config.js";
 import { verifyTurnstileToken } from "./turnstile.js";
 
@@ -130,6 +131,23 @@ export async function checkSubmission<S extends CommonSubmission>(params: {
     return refused(503, "We couldn't send your form. Try again in a minute.");
   }
   return { kind: "valid", submission };
+}
+
+/** Longer than nearly every first name, and too short to carry a message. */
+const MAX_GREETING_NAME_LENGTH = 40;
+
+/**
+ * The first name to greet the person by, or an empty string when what they typed
+ * could be more than a name. Nobody has confirmed the address yet, so the email
+ * may reach a stranger: mail apps turn text such as "evil.example/x" into a link.
+ */
+export function getGreetingName(name: string): string {
+  const { firstName } = splitName(name);
+  const isUnsafe =
+    /[\r\n\u2028\u2029]/.test(name) ||
+    /[/:.@]/.test(firstName) ||
+    firstName.length > MAX_GREETING_NAME_LENGTH;
+  return isUnsafe ? "" : firstName;
 }
 
 export function errorResponse(status: number, message: string): Response {

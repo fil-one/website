@@ -51,6 +51,12 @@ export class AttioRequestError extends Error {
 
 export type PersonAttributes = Partial<Record<AttioPersonAttribute, string | undefined>>;
 
+/** A name as Attio stores it. The last name may be empty. */
+export interface PersonName {
+  firstName: string;
+  lastName: string;
+}
+
 export interface PersonFields {
   email: string;
   /**
@@ -63,7 +69,7 @@ export interface PersonFields {
    * the visitor first came from. A form anyone can fill in must not change
    * what Attio already knows about a person.
    */
-  firstValues: { name?: string | undefined; attributes?: PersonAttributes };
+  firstValues: { name?: PersonName | undefined; attributes?: PersonAttributes };
 }
 
 /**
@@ -96,8 +102,9 @@ export async function assertPerson(apiKey: string, fields: PersonFields): Promis
   const missing: Record<string, unknown> = {};
   const { name } = fields.firstValues;
   if (name && isEmpty("name")) {
-    const { firstName, lastName } = splitName(name);
-    missing.name = [{ first_name: firstName, last_name: lastName, full_name: name }];
+    const { firstName, lastName } = name;
+    const fullName = `${firstName} ${lastName}`.trim();
+    missing.name = [{ first_name: firstName, last_name: lastName, full_name: fullName }];
   }
   for (const [slug, value] of Object.entries(attributeValues(fields.firstValues.attributes ?? {}))) {
     if (isEmpty(slug)) missing[slug] = value;
@@ -206,12 +213,12 @@ export async function addPersonNote(
 }
 
 /**
- * Attio stores first and last names apart. A single word is a
- * first name; otherwise the first word is the first name and the rest the last
- * name, which suits most names and leaves the full name, written alongside,
- * intact for the rest.
+ * Attio stores first and last names apart, so a form that asks for the name in
+ * one field splits it here. A single word is a first name; otherwise the first
+ * word is the first name and the rest the last name, which suits most names and
+ * leaves the full name, written alongside, intact for the rest.
  */
-export function splitName(name: string): { firstName: string; lastName: string } {
+export function splitName(name: string): PersonName {
   const [firstName = "", ...rest] = name.trim().split(/\s+/);
   return { firstName, lastName: rest.join(" ") };
 }

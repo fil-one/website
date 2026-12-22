@@ -62,7 +62,7 @@ describe("assertPerson", () => {
       "any-key",
       person({
         attributes: { consentAt: "2026-12-09T12:00:00.000Z", marketingOptInAt: undefined },
-        firstValues: { name: "Ada Lovelace", attributes: { landingPage: "https://filone.com/any" } },
+        firstValues: { name: { firstName: "Ada", lastName: "Lovelace" }, attributes: { landingPage: "https://filone.com/any" } },
       }),
     );
 
@@ -88,7 +88,7 @@ describe("assertPerson", () => {
       "any-key",
       person({
         firstValues: {
-          name: "Ada Lovelace",
+          name: { firstName: "Ada", lastName: "Lovelace" },
           attributes: { jobTitle: "any-title", utmSource: "any-source", referrer: undefined },
         },
       }),
@@ -116,7 +116,7 @@ describe("assertPerson", () => {
       "any-key",
       person({
         firstValues: {
-          name: "Ada Lovelace",
+          name: { firstName: "Ada", lastName: "Lovelace" },
           attributes: { jobTitle: "any-title", utmSource: "any-source" },
         },
       }),
@@ -131,7 +131,7 @@ describe("assertPerson", () => {
     await assertPerson(
       "any-key",
       person({
-        firstValues: { name: "Ada Lovelace", attributes: { landingPage: "https://filone.com/any" } },
+        firstValues: { name: { firstName: "Ada", lastName: "Lovelace" }, attributes: { landingPage: "https://filone.com/any" } },
       }),
     );
 

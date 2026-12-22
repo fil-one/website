@@ -15,6 +15,11 @@ import {
   FormError,
 } from "@/components/FormControls";
 import {
+  FORM_CONSENT_TEXT,
+  FORM_MARKETING_OPT_IN_TEXT,
+  FORM_MAX_LENGTHS,
+} from "@/lib/formContract";
+import {
   TURNSTILE_FAILED_MESSAGE,
   TURNSTILE_PENDING_MESSAGE,
   submitForm,
@@ -146,13 +151,14 @@ const ContactSalesBcnES = () => {
               Nuestro equipo revisará tu mensaje y te responderá en breve.
             </FormSuccess>
           ) : (
-            <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
+            <form onSubmit={handleSubmit} data-hs-do-not-collect="true" className="flex flex-col gap-6" noValidate>
 
               <div className="grid grid-cols-2 gap-4">
                 <TextField
                   label="Nombre"
                   required
                   type="text"
+                  maxLength={FORM_MAX_LENGTHS.firstName}
                   value={form.firstname}
                   onChange={set("firstname")}
                   placeholder="Ana"
@@ -162,6 +168,7 @@ const ContactSalesBcnES = () => {
                   label="Apellido"
                   required
                   type="text"
+                  maxLength={FORM_MAX_LENGTHS.lastName}
                   value={form.lastname}
                   onChange={set("lastname")}
                   placeholder="García"
@@ -173,6 +180,7 @@ const ContactSalesBcnES = () => {
                 label="Empresa"
                 required
                 type="text"
+                maxLength={FORM_MAX_LENGTHS.company}
                 value={form.company}
                 onChange={set("company")}
                 placeholder="Acme Inc."
@@ -183,6 +191,7 @@ const ContactSalesBcnES = () => {
                 label="Correo de trabajo"
                 required
                 type="email"
+                maxLength={FORM_MAX_LENGTHS.email}
                 value={form.email}
                 onChange={set("email")}
                 placeholder="ana@empresa.com"
@@ -229,13 +238,13 @@ const ContactSalesBcnES = () => {
                 checked={form.marketingOptIn}
                 onChange={(checked) => setForm((f) => ({ ...f, marketingOptIn: checked }))}
               >
-                Acepto recibir otras comunicaciones de Fil One.
+                {FORM_MARKETING_OPT_IN_TEXT.es}
               </Checkbox>
 
               <p className="font-sans font-normal text-[12.5px] leading-[1.7] text-zinc-500">
                 Puedes darte de baja en cualquier momento. Para más información, consulta nuestra{" "}
                 <a href="/privacy" className="text-zinc-500 underline">Política de privacidad</a>.
-                {" "}Al hacer clic en enviar, consientes que Fil One almacene y procese la información enviada.
+                {" "}{FORM_CONSENT_TEXT.es}
               </p>
 
               <TurnstileWidget

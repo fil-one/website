@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   FORM_CONSENT_TEXT,
   FORM_MARKETING_OPT_IN_TEXT,
+  FORM_MAX_LENGTHS,
   FORM_PATHS,
 } from "../../src/lib/formContract.js";
 import type { ListEntryValue } from "./attio.js";
@@ -12,6 +13,7 @@ import {
   checkSubmission,
   commonFormFields,
   errorResponse,
+  getGreetingName,
   sourceAttributes,
 } from "./formSubmission.js";
 import { addMarketingContact, sendTemplateEmail } from "./sendgrid.js";
@@ -34,10 +36,10 @@ const optionalText = (max: number) => z.string().trim().max(max).optional();
 
 /** The fields every lead form sends, besides its own answers (contactName in formRequests.ts). */
 const leadFields = {
-  email: z.email().max(254),
-  firstName: z.string().trim().min(1).max(100),
+  email: z.email().max(FORM_MAX_LENGTHS.email),
+  firstName: z.string().trim().min(1).max(FORM_MAX_LENGTHS.firstName),
   // Optional on some pages (Support), so an empty one is accepted.
-  lastName: z.string().trim().max(100),
+  lastName: z.string().trim().max(FORM_MAX_LENGTHS.lastName),
   ...commonFormFields,
 };
 
@@ -48,7 +50,7 @@ const languageSchema = z.enum(["en", "es"]);
 const ContactSalesSchema = z
   .object({
     ...leadFields,
-    company: z.string().trim().min(1).max(200),
+    company: z.string().trim().min(1).max(FORM_MAX_LENGTHS.company),
     dataToStore: z.enum(["0-1 TB", "1-10 TB", "10-100 TB", "100-500 TB", "500-1,000 TB", "1+ PB"]),
     language: languageSchema,
   })
@@ -63,10 +65,10 @@ const PARTNER_TYPE_TITLES = {
 const PartnerApplySchema = z
   .object({
     ...leadFields,
-    company: z.string().trim().min(1).max(200),
+    company: z.string().trim().min(1).max(FORM_MAX_LENGTHS.company),
     // Both optional on the page, so they may arrive empty.
-    jobTitle: optionalText(200),
-    companyWebsite: optionalText(2048),
+    jobTitle: optionalText(FORM_MAX_LENGTHS.jobTitle),
+    companyWebsite: optionalText(FORM_MAX_LENGTHS.companyWebsite),
     partnerType: z.enum(["channel", "technology", "msp"]),
     companySize: z
       .enum([
@@ -77,19 +79,19 @@ const PartnerApplySchema = z
         "1,000+ employees",
       ])
       .optional(),
-    about: optionalText(5000),
+    about: optionalText(FORM_MAX_LENGTHS.longAnswer),
   })
   .strict();
 
 const HostApplySchema = z
   .object({
     ...leadFields,
-    company: z.string().trim().min(1).max(200),
-    jobTitle: optionalText(200),
-    gpuLocations: optionalText(1000),
+    company: z.string().trim().min(1).max(FORM_MAX_LENGTHS.company),
+    jobTitle: optionalText(FORM_MAX_LENGTHS.jobTitle),
+    gpuLocations: optionalText(FORM_MAX_LENGTHS.gpuLocations),
     gpuFleetSize: z.enum(["Under 500 GPUs", "500 to 5,000 GPUs", "Over 5,000 GPUs"]).optional(),
     startTimeline: z.enum(["Now", "This quarter", "Just exploring"]).optional(),
-    aboutPlatform: optionalText(5000),
+    aboutPlatform: optionalText(FORM_MAX_LENGTHS.longAnswer),
   })
   .strict();
 
@@ -101,9 +103,9 @@ const TRUST_DOCUMENT_TITLES = {
 const TrustRequestSchema = z
   .object({
     ...leadFields,
-    company: z.string().trim().min(1).max(200),
+    company: z.string().trim().min(1).max(FORM_MAX_LENGTHS.company),
     documents: z.array(z.enum(["dpa", "baa"])).min(1).max(2),
-    note: optionalText(5000),
+    note: optionalText(FORM_MAX_LENGTHS.longAnswer),
   })
   .strict();
 
@@ -117,12 +119,12 @@ const SUPPORT_CATEGORY_TITLES = {
 const SupportSchema = z
   .object({
     ...leadFields,
-    company: optionalText(200),
+    company: optionalText(FORM_MAX_LENGTHS.company),
     categories: z
       .array(z.enum(["PRODUCT_ISSUE", "BILLING_ISSUE", "GENERAL_INQUIRY", "FEATURE_REQUEST"]))
       .min(1)
       .max(4),
-    description: z.string().trim().min(1).max(10000),
+    description: z.string().trim().min(1).max(FORM_MAX_LENGTHS.supportDescription),
     language: languageSchema,
   })
   .strict();
@@ -137,6 +139,8 @@ interface LeadSubmission {
   extraDetails?: string | undefined;
   source: FormSource;
   jobTitle?: string | undefined;
+  /** Sent by the forms that have a Spanish page; the others are English only. */
+  language?: z.output<typeof languageSchema> | undefined;
 }
 
 /** What one form writes to Attio for a submission, besides the person. */
@@ -355,10 +359,11 @@ async function recordSubmission<S extends LeadSubmission>(
       marketingOptInAt: submission.marketingOptIn ? now.toISOString() : undefined,
     },
     firstValues: {
-      name: fullName(submission),
+      name: { firstName: submission.firstName, lastName: submission.lastName },
       attributes: { jobTitle: submission.jobTitle, ...sourceAttributes(submission.source) },
     },
   });
+  const language = submission.language ?? "en";
   const record = form.toRecord(submission);
   await createListEntry(apiKey, form.list, personId, record.entryValues);
 
@@ -372,9 +377,9 @@ async function recordSubmission<S extends LeadSubmission>(
         ...(submission.source.landingPage
           ? [`First page of the visit: ${submission.source.landingPage}`]
           : []),
-        `Consent given ${now.toISOString()}: "${FORM_CONSENT_TEXT}"`,
+        `Consent given ${now.toISOString()}: "${FORM_CONSENT_TEXT[language]}"`,
         ...(submission.marketingOptIn
-          ? [`Opted in ${now.toISOString()}: "${FORM_MARKETING_OPT_IN_TEXT}"`]
+          ? [`Opted in ${now.toISOString()}: "${FORM_MARKETING_OPT_IN_TEXT[language]}"`]
           : []),
       ].join("\n\n"),
     );
@@ -399,7 +404,7 @@ async function sendFollowUp<S extends LeadSubmission>(
     apiKey: config.sendGridApiKey,
     templateId,
     to: submission.email,
-    data: { firstName: submission.firstName },
+    data: { firstName: getGreetingName(submission.firstName) },
     fromName: form.followUp.fromName,
     replyTo: FORM_REPLY_TO,
   });
@@ -422,10 +427,6 @@ async function addToMarketingList(submission: LeadSubmission, config: FormsConfi
 function answer(label: string, value: string | string[] | undefined): string[] {
   const text = Array.isArray(value) ? value.join(", ") : value;
   return text ? [`${label}: ${text}`] : [];
-}
-
-function fullName(submission: { firstName: string; lastName: string }): string {
-  return `${submission.firstName} ${submission.lastName}`.trim();
 }
 
 function receivedResponse(): Response {

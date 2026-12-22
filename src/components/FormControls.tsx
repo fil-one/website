@@ -12,7 +12,9 @@ import { Check, CaretDown } from "@phosphor-icons/react";
  * then pass each message as `error`. The field renders it inline and sets
  * `aria-invalid` + `aria-describedby`; `focusFirstInvalid` moves focus.
  *
- * Pair with `submitForm` in `lib/formsEndpoint`.
+ * Pair with `submitForm` in `lib/formsEndpoint`. Callers keep
+ * `data-hs-do-not-collect="true"` on the `<form>` element itself, so the HubSpot
+ * tracking script does not collect the form.
  */
 
 /**

@@ -19,11 +19,7 @@ vi.mock("./attio.js", async (importOriginal) => ({
 vi.mock("./turnstile.js", () => ({ verifyTurnstileToken }));
 vi.mock("./sendgrid.js", () => sendgrid);
 
-import {
-  WAITLIST_ATTIO_LIST,
-  getGreetingName,
-  joinEncryptionBetaWaitlist,
-} from "./encryptionBetaWaitlist.js";
+import { WAITLIST_ATTIO_LIST, joinEncryptionBetaWaitlist } from "./encryptionBetaWaitlist.js";
 
 /** Production with every key set; each test overrides what it is about. */
 function buildConfig(overrides: Partial<FormsConfig> = {}): FormsConfig {
@@ -158,7 +154,9 @@ describe("joinEncryptionBetaWaitlist", () => {
       "any-attio-key",
       expect.objectContaining({
         email: "ada@example.com",
-        firstValues: expect.objectContaining({ name: "Ada Lovelace" }),
+        firstValues: expect.objectContaining({
+          name: { firstName: "Ada", lastName: "Lovelace" },
+        }),
       }),
     );
     expect(attio.addListEntry).toHaveBeenCalledWith("any-attio-key", WAITLIST_ATTIO_LIST, "any-record");
@@ -380,26 +378,5 @@ describe("joinEncryptionBetaWaitlist", () => {
     );
 
     expect(sendgrid.addMarketingContact).not.toHaveBeenCalled();
-  });
-});
-
-describe("getGreetingName", () => {
-  it.each([
-    ["Ada Lovelace", "Ada"],
-    ["José", "José"],
-    ["Ada K. Lovelace", "Ada"],
-  ])("greets %j by first name", (name, expected) => {
-    expect(getGreetingName(name)).toBe(expected);
-  });
-
-  it.each([
-    ["a slash", "evil/x now"],
-    ["a colon", "https:evil now"],
-    ["a dot", "evil.example now"],
-    ["an at sign", "any@evil now"],
-    ["a line break", "Ada\nLovelace"],
-    ["more than 40 characters", "a".repeat(41)],
-  ])("greets nobody by name when the name has %s", (_case, name) => {
-    expect(getGreetingName(name)).toBe("");
   });
 });

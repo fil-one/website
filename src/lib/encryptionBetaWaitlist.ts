@@ -24,8 +24,8 @@ export const WAITLIST_ENDPOINT = `${FORMS_ENDPOINT_BASE}/${WAITLIST_PATH}`;
 export const WAITLIST_TURNSTILE_ACTION = WAITLIST_PATH;
 
 /** The privacy text the site's other forms show (ContactSales, HostApplyPage). */
-export const WAITLIST_CONSENT_TEXT = FORM_CONSENT_TEXT;
-export const WAITLIST_MARKETING_OPT_IN_TEXT = FORM_MARKETING_OPT_IN_TEXT;
+export const WAITLIST_CONSENT_TEXT = FORM_CONSENT_TEXT.en;
+export const WAITLIST_MARKETING_OPT_IN_TEXT = FORM_MARKETING_OPT_IN_TEXT.en;
 
 export interface WaitlistFields {
   name: string;
