@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { addMarketingContact, sendTemplateEmail } from "./sendgrid.js";
+import { addMarketingContact, sendTemplateEmail, sendTextEmail } from "./sendgrid.js";
 
 const mockFetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
 
@@ -60,6 +60,33 @@ describe("sendTemplateEmail with a sender name and a reply-to address", () => {
     expect(sentRequest().body).toMatchObject({
       from: { email: "no-reply@filone.ai", name: "any-sender" },
       reply_to: { email: "any-reply@example.com" },
+    });
+  });
+});
+
+describe("sendTextEmail", () => {
+  it("sends the text as it is, with replies going to the given address", async () => {
+    await expect(
+      sendTextEmail({
+        apiKey: "any-key",
+        to: "any-team@example.com",
+        subject: "any-subject",
+        text: "any <b>text</b>",
+        fromName: "any-sender",
+        replyTo: "any-visitor@example.com",
+      }),
+    ).resolves.toStrictEqual({ ok: true });
+
+    expect(sentRequest()).toStrictEqual({
+      url: "https://api.sendgrid.com/v3/mail/send",
+      method: "POST",
+      body: {
+        from: { email: "no-reply@filone.ai", name: "any-sender" },
+        reply_to: { email: "any-visitor@example.com" },
+        personalizations: [{ to: [{ email: "any-team@example.com" }] }],
+        subject: "any-subject",
+        content: [{ type: "text/plain", value: "any <b>text</b>" }],
+      },
     });
   });
 });

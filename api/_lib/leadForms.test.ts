@@ -8,7 +8,11 @@ const attio = vi.hoisted(() => ({
   addPersonNote: vi.fn<() => Promise<void>>(),
 }));
 const verifyTurnstileToken = vi.hoisted(() => vi.fn());
-const sendgrid = vi.hoisted(() => ({ sendTemplateEmail: vi.fn(), addMarketingContact: vi.fn() }));
+const sendgrid = vi.hoisted(() => ({
+  sendTemplateEmail: vi.fn(),
+  sendTextEmail: vi.fn(),
+  addMarketingContact: vi.fn(),
+}));
 
 vi.mock("./attio.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./attio.js")>()),
@@ -33,6 +37,7 @@ function buildConfig(overrides: Partial<FormsConfig> = {}): FormsConfig {
       partnerApply: "any-partner-template",
       hostApply: "any-host-template",
     },
+    teamEmail: "any-team@example.com",
     ...overrides,
   };
 }
@@ -91,6 +96,7 @@ describe("submitLeadForm", () => {
     verifyTurnstileToken.mockResolvedValue({ valid: true });
     attio.assertPerson.mockResolvedValue("any-record");
     sendgrid.sendTemplateEmail.mockResolvedValue({ ok: true });
+    sendgrid.sendTextEmail.mockResolvedValue({ ok: true });
     sendgrid.addMarketingContact.mockResolvedValue({ ok: true });
   });
 
@@ -309,6 +315,7 @@ describe("submitLeadForm", () => {
       body: { message: "We couldn't send your form. Try again in a minute." },
     });
     expect(sendgrid.sendTemplateEmail).not.toHaveBeenCalled();
+    expect(sendgrid.sendTextEmail).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -354,6 +361,68 @@ describe("submitLeadForm", () => {
     expect(sendgrid.sendTemplateEmail).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["contact-sales", "Contact sales (website) from Ada Lovelace"],
+    ["partner-apply", "Partner Program application from Ada Lovelace"],
+    ["host-apply", "Neocloud (Host apply) form from Ada Lovelace"],
+    ["trust-request", "Trust center document request from Ada Lovelace"],
+    ["support", "Support request (website) from Ada Lovelace"],
+  ] as const)(
+    "emails the team about a %s submission, with replies going to the visitor",
+    async (form, subject) => {
+      await submit(form, bodyFor(form));
+
+      expect(sendgrid.sendTextEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          apiKey: "any-sendgrid-key",
+          to: "any-team@example.com",
+          subject,
+          replyTo: "any@example.com",
+        }),
+      );
+    },
+  );
+
+  it("gives the team the visitor's address, language and answers", async () => {
+    await submit("support", bodyFor("support", { language: "es", description: "No carga" }));
+
+    expect(sendgrid.sendTextEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        text: [
+          "Reply to this email to answer Ada Lovelace (any@example.com). The submission is saved in Attio.",
+          "Language: Spanish",
+          "Categories: Billing issue",
+          "Description: No carga",
+        ].join("\n\n"),
+      }),
+    );
+  });
+
+  it("keeps a name with a line break on one line of the team's email", async () => {
+    await submit("support", bodyFor("support", { firstName: "Ada\r\nany-line" }));
+
+    expect(sendgrid.sendTextEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subject: "Support request (website) from Ada any-line Lovelace",
+        text: expect.stringMatching(/^Reply to this email to answer Ada any-line Lovelace \(/),
+      }),
+    );
+  });
+
+  it("still answers received when the team's email is refused, since the entry is saved", async () => {
+    sendgrid.sendTextEmail.mockResolvedValue({ ok: false, reason: "rejected", status: 403 });
+
+    await expect(submit("support", bodyFor("support"))).resolves.toStrictEqual(RECEIVED);
+  });
+
+  it("emails no one on the team without a SendGrid key", async () => {
+    await expect(
+      submit("support", bodyFor("support"), buildConfig({ sendGridApiKey: undefined })),
+    ).resolves.toStrictEqual(RECEIVED);
+
+    expect(sendgrid.sendTextEmail).not.toHaveBeenCalled();
+  });
+
   it("adds a visitor who opted in to the marketing list", async () => {
     await submit("support", bodyFor("support", { marketingOptIn: true }));
 
@@ -378,6 +447,7 @@ describe("submitLeadForm", () => {
     expect(verifyTurnstileToken).not.toHaveBeenCalled();
     expect(attio.assertPerson).not.toHaveBeenCalled();
     expect(sendgrid.sendTemplateEmail).not.toHaveBeenCalled();
+    expect(sendgrid.sendTextEmail).not.toHaveBeenCalled();
   });
 
   it("answers 503 and sends no follow-up when production has no Attio key", async () => {

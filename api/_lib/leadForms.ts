@@ -16,14 +16,14 @@ import {
   getGreetingName,
   sourceAttributes,
 } from "./formSubmission.js";
-import { addMarketingContact, sendTemplateEmail } from "./sendgrid.js";
+import { addMarketingContact, sendTemplateEmail, sendTextEmail } from "./sendgrid.js";
 
 /**
  * The site's lead forms: Contact sales, Partner apply, Host apply, Trust
  * request and Support, each posted to /api/forms/<path> (FORM_PATHS). Each
  * submission saves the person, a new entry on the form's Attio list and a note
- * with the answers, then sends the form's follow-up email, if it has one, and
- * adds a visitor who opted in to the SendGrid Marketing list.
+ * with the answers, then emails the team, sends the form's follow-up email, if
+ * it has one, and adds a visitor who opted in to the SendGrid Marketing list.
  *
  * The Attio lists and their attributes were created by hand in Attio; a slug
  * or option title here that Attio does not have fails the submission.
@@ -156,7 +156,7 @@ interface LeadForm<S extends LeadSubmission> {
   schema: z.ZodType<S>;
   /** The Attio list slug. */
   list: string;
-  /** Title of the note on the person, so the team sees which form it was. */
+  /** Title of the note and subject of the team's email, so the team sees which form it was. */
   noteTitle: string;
   toRecord: (submission: S) => LeadRecord;
   /** The follow-up email, for the forms that send one, and its sender's name. */
@@ -331,6 +331,7 @@ async function handleLeadForm<S extends LeadSubmission>(
   }
 
   await Promise.all([
+    notifyTeam(form, submission, config, log),
     sendFollowUp(form, submission, config, log),
     submission.marketingOptIn ? addToMarketingList(submission, config, log) : undefined,
   ]);
@@ -386,6 +387,36 @@ async function recordSubmission<S extends LeadSubmission>(
   } catch (err) {
     console.error(`${log} Attio note failed; the list entry is saved`, { personId, error: err });
   }
+}
+
+/**
+ * Tell the team someone wrote in, with the answers. A reply goes to the
+ * visitor, so the request can be answered from the inbox.
+ */
+async function notifyTeam<S extends LeadSubmission>(
+  form: LeadForm<S>,
+  submission: S,
+  config: FormsConfig,
+  log: string,
+): Promise<void> {
+  if (!config.sendGridApiKey) {
+    console.log(`${log} No SendGrid key here, team not emailed`);
+    return;
+  }
+  // A line break in the name would split the subject, or open a line of its own in the body.
+  const name = `${submission.firstName} ${submission.lastName}`.replace(/\p{Cc}+/gu, " ").trim();
+  await sendTextEmail({
+    apiKey: config.sendGridApiKey,
+    to: config.teamEmail,
+    subject: `${form.noteTitle} from ${name}`,
+    text: [
+      `Reply to this email to answer ${name} (${submission.email}). The submission is saved in Attio.`,
+      ...(submission.language ? [`Language: ${LANGUAGE_TITLES[submission.language]}`] : []),
+      ...form.toRecord(submission).noteLines,
+    ].join("\n\n"),
+    fromName: "Fil One forms",
+    replyTo: submission.email,
+  });
 }
 
 async function sendFollowUp<S extends LeadSubmission>(

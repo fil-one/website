@@ -35,6 +35,7 @@ function buildConfig(overrides: Partial<FormsConfig> = {}): FormsConfig {
       partnerApply: undefined,
       hostApply: undefined,
     },
+    teamEmail: "any-team@example.com",
     ...overrides,
   };
 }

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { TURNSTILE_TESTING_SECRET, readFormsConfig } from "./config.js";
+import { DEFAULT_TEAM_EMAIL, TURNSTILE_TESTING_SECRET, readFormsConfig } from "./config.js";
 
 describe("readFormsConfig", () => {
   it("reads every key from its variable in production", () => {
@@ -15,6 +15,7 @@ describe("readFormsConfig", () => {
         SENDGRID_TRUST_REQUEST_TEMPLATE_ID: "any-trust-template",
         SENDGRID_PARTNER_APPLY_TEMPLATE_ID: "any-partner-template",
         SENDGRID_HOST_APPLY_TEMPLATE_ID: "any-host-template",
+        FORMS_TEAM_EMAIL: "any-team@example.com",
       }),
     ).toStrictEqual({
       isProduction: true,
@@ -28,6 +29,7 @@ describe("readFormsConfig", () => {
         partnerApply: "any-partner-template",
         hostApply: "any-host-template",
       },
+      teamEmail: "any-team@example.com",
     });
   });
 
@@ -63,6 +65,7 @@ describe("readFormsConfig", () => {
         partnerApply: undefined,
         hostApply: undefined,
       },
+      teamEmail: DEFAULT_TEAM_EMAIL,
     });
   });
 
@@ -70,6 +73,12 @@ describe("readFormsConfig", () => {
     expect(readFormsConfig({ VERCEL_ENV: "production" })).toMatchObject({
       isProduction: true,
       turnstileSecretKey: undefined,
+    });
+  });
+
+  it("emails the support inbox when no team address is set", () => {
+    expect(readFormsConfig({ VERCEL_ENV: "production" })).toMatchObject({
+      teamEmail: "support@filone.com",
     });
   });
 

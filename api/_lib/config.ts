@@ -18,6 +18,9 @@ export const TURNSTILE_TESTING_SECRET = "1x0000000000000000000000000000000AA";
 /** The emails the forms send, each from its own SendGrid dynamic template. */
 export type SendGridTemplate = "encryptionBetaWaitlist" | "trustRequest" | "partnerApply" | "hostApply";
 
+/** Where the team hears about a submission unless FORMS_TEAM_EMAIL says otherwise. */
+export const DEFAULT_TEAM_EMAIL = "support@filone.com";
+
 export interface FormsConfig {
   isProduction: boolean;
   /** Undefined only in production with the variable missing, which refuses every form. */
@@ -30,10 +33,13 @@ export interface FormsConfig {
   sendGridMarketingListId: string | undefined;
   /** Each email's template ID. An email whose template is not set is not sent. */
   sendGridTemplateIds: Record<SendGridTemplate, string | undefined>;
+  /** The inbox told about each lead form submission. */
+  teamEmail: string;
 }
 
 export function readFormsConfig(env: NodeJS.ProcessEnv = process.env): FormsConfig {
   const isProduction = env.VERCEL_ENV === "production";
+  const teamEmail = present(env.FORMS_TEAM_EMAIL) ?? DEFAULT_TEAM_EMAIL;
   const turnstileSecretKey =
     present(env.TURNSTILE_SECRET_KEY) ?? (isProduction ? undefined : TURNSTILE_TESTING_SECRET);
   // The testing secret passes every token, and preview URLs are public: with
@@ -51,6 +57,7 @@ export function readFormsConfig(env: NodeJS.ProcessEnv = process.env): FormsConf
         partnerApply: undefined,
         hostApply: undefined,
       },
+      teamEmail,
     };
   }
   return {
@@ -65,6 +72,7 @@ export function readFormsConfig(env: NodeJS.ProcessEnv = process.env): FormsConf
       partnerApply: present(env.SENDGRID_PARTNER_APPLY_TEMPLATE_ID),
       hostApply: present(env.SENDGRID_HOST_APPLY_TEMPLATE_ID),
     },
+    teamEmail,
   };
 }
 
