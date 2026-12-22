@@ -144,7 +144,10 @@ describe("joinEncryptionBetaWaitlist", () => {
 
     expect(attio.assertPerson).toHaveBeenCalledWith(
       "any-attio-key",
-      expect.objectContaining({ email: "ada@example.com", name: "Ada Lovelace" }),
+      expect.objectContaining({
+        email: "ada@example.com",
+        firstValues: expect.objectContaining({ name: "Ada Lovelace" }),
+      }),
     );
     expect(attio.addListEntry).toHaveBeenCalledWith("any-attio-key", WAITLIST_ATTIO_LIST, "any-record");
     expect(attio.addPersonNote).toHaveBeenCalledWith(
@@ -161,7 +164,7 @@ describe("joinEncryptionBetaWaitlist", () => {
     });
   });
 
-  it("records the consent time and where the visitor came from on the person", async () => {
+  it("records the latest consent time, and where the visitor came from only as a first value", async () => {
     await submit(
       buildSubmission({
         source: {
@@ -177,11 +180,13 @@ describe("joinEncryptionBetaWaitlist", () => {
     expect(attio.assertPerson).toHaveBeenCalledWith(
       "any-attio-key",
       expect.objectContaining({
-        attributes: expect.objectContaining({
-          consentAt: "2026-12-09T12:00:00.000Z",
-          landingPage: "https://filone.com/any-page",
-          referrer: "https://any-referrer.example/",
-          utmCampaign: "any-campaign",
+        attributes: { consentAt: "2026-12-09T12:00:00.000Z", marketingOptInAt: undefined },
+        firstValues: expect.objectContaining({
+          attributes: expect.objectContaining({
+            landingPage: "https://filone.com/any-page",
+            referrer: "https://any-referrer.example/",
+            utmCampaign: "any-campaign",
+          }),
         }),
       }),
     );
@@ -291,13 +296,22 @@ describe("joinEncryptionBetaWaitlist", () => {
     await expect(submit(buildSubmission())).resolves.toStrictEqual(JOINED);
   });
 
-  it("writes nothing to Attio without a key, and still sends the email", async () => {
+  it("answers 503 and sends no email when production has no Attio key", async () => {
     await expect(
       submit(buildSubmission(), buildConfig({ attioApiKey: undefined })),
+    ).resolves.toStrictEqual({
+      status: 503,
+      body: { message: "We couldn't save your signup. Try again in a minute." },
+    });
+    expect(sendgrid.sendTemplateEmail).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing to Attio on a preview without a key, and still answers joined", async () => {
+    await expect(
+      submit(buildSubmission(), buildConfig({ isProduction: false, attioApiKey: undefined })),
     ).resolves.toStrictEqual(JOINED);
 
     expect(attio.assertPerson).not.toHaveBeenCalled();
-    expect(sendgrid.sendTemplateEmail).toHaveBeenCalledTimes(1);
   });
 
   it.each([

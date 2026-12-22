@@ -8,6 +8,7 @@ import {
   hasListEntry,
   splitName,
 } from "./attio.js";
+import type { PersonFields } from "./attio.js";
 
 const mockFetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
 
@@ -20,13 +21,6 @@ function sentRequest(call = 0): { url: string; method: string | undefined; body:
   const [url, init] = mockFetch.mock.calls[call]!;
   return { url, method: init?.method, body: JSON.parse(init!.body as string) };
 }
-
-/** Attio's answer to the upsert, for a person who has a name or has none. */
-function upsertedPerson(name: unknown[]) {
-  return { data: { id: { record_id: "any-record" }, values: { name } } };
-}
-
-const anyStoredName = [{ first_name: "any-first", last_name: "any-last", full_name: "any-full" }];
 
 beforeEach(() => {
   vi.stubGlobal("fetch", mockFetch);
@@ -47,36 +41,57 @@ describe("splitName", () => {
   });
 });
 
-describe("assertPerson", () => {
-  it("upserts the person by email address without a name and returns their record id", async () => {
-    answer(upsertedPerson(anyStoredName));
+/** Attio's answer to the upsert: the record as stored, by attribute slug. */
+function upsertedPerson(values: Record<string, unknown[]>) {
+  return { data: { id: { record_id: "any-record" }, values } };
+}
 
-    const recordId = await assertPerson("any-key", {
-      email: "any@example.com",
-      name: "Ada Lovelace",
-      attributes: {},
-    });
+const anyStoredValue = [{ value: "any-stored-value" }];
+
+/** A person write with only the fields a test is about. */
+function person(overrides: Partial<PersonFields> = {}): PersonFields {
+  return { email: "any@example.com", attributes: {}, firstValues: {}, ...overrides };
+}
+
+describe("assertPerson", () => {
+  it("upserts the person by email address with the always-written attributes, keeps their other addresses, and returns their record id", async () => {
+    answer(upsertedPerson({}));
+
+    const recordId = await assertPerson(
+      "any-key",
+      person({
+        attributes: { consentAt: "2026-12-09T12:00:00.000Z", marketingOptInAt: undefined },
+        firstValues: { name: "Ada Lovelace", attributes: { landingPage: "https://filone.com/any" } },
+      }),
+    );
 
     expect(recordId).toBe("any-record");
     expect(sentRequest()).toStrictEqual({
-      url: "https://api.attio.com/v2/objects/people/records?matching_attribute=email_addresses",
+      url: "https://api.attio.com/v2/objects/people/records?matching_attribute=email_addresses&multiselect_values=add",
       method: "PUT",
-      body: { data: { values: { email_addresses: [{ email_address: "any@example.com" }] } } },
+      body: {
+        data: {
+          values: {
+            email_addresses: [{ email_address: "any@example.com" }],
+            form_consent_at: "2026-12-09T12:00:00.000Z",
+          },
+        },
+      },
     });
   });
 
-  it("leaves the name alone when the person already has one", async () => {
-    answer(upsertedPerson(anyStoredName));
+  it("fills in the first values the person has none of, in one write", async () => {
+    answer(upsertedPerson({ name: [], referrer: [] }));
 
-    await assertPerson("any-key", { email: "any@example.com", name: "Ada Lovelace", attributes: {} });
-
-    expect(mockFetch).toHaveBeenCalledTimes(1);
-  });
-
-  it("writes the name when the person has none", async () => {
-    answer(upsertedPerson([]));
-
-    await assertPerson("any-key", { email: "any@example.com", name: "Ada Lovelace", attributes: {} });
+    await assertPerson(
+      "any-key",
+      person({
+        firstValues: {
+          name: "Ada Lovelace",
+          attributes: { referrer: "any-referrer", utmSource: "any-source", utmTerm: undefined },
+        },
+      }),
+    );
 
     expect(sentRequest(1)).toStrictEqual({
       url: "https://api.attio.com/v2/objects/people/records/any-record",
@@ -85,30 +100,47 @@ describe("assertPerson", () => {
         data: {
           values: {
             name: [{ first_name: "Ada", last_name: "Lovelace", full_name: "Ada Lovelace" }],
+            referrer: "any-referrer",
+            utm_source: "any-source",
           },
         },
       },
     });
   });
 
-  it("writes each given attribute under its Attio slug and leaves out the absent ones", async () => {
-    answer(upsertedPerson(anyStoredName));
+  it("leaves the values the person already has alone", async () => {
+    answer(upsertedPerson({ name: anyStoredValue, referrer: anyStoredValue, utm_source: [] }));
 
-    await assertPerson("any-key", {
-      email: "any@example.com",
-      name: "any-name",
-      attributes: { landingPage: "https://filone.com/any-page", referrer: undefined },
-    });
+    await assertPerson(
+      "any-key",
+      person({
+        firstValues: {
+          name: "Ada Lovelace",
+          attributes: { referrer: "any-referrer", utmSource: "any-source" },
+        },
+      }),
+    );
 
-    const { values } = (sentRequest().body as { data: { values: Record<string, unknown> } }).data;
-    expect(values).toMatchObject({ landing_page: "https://filone.com/any-page" });
-    expect(values).not.toHaveProperty("referrer");
+    expect(sentRequest(1).body).toStrictEqual({ data: { values: { utm_source: "any-source" } } });
+  });
+
+  it("makes one call when the person already has every first value", async () => {
+    answer(upsertedPerson({ name: anyStoredValue, landing_page: anyStoredValue }));
+
+    await assertPerson(
+      "any-key",
+      person({
+        firstValues: { name: "Ada Lovelace", attributes: { landingPage: "https://filone.com/any" } },
+      }),
+    );
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
   it("sends the key as a bearer token", async () => {
-    answer(upsertedPerson(anyStoredName));
+    answer(upsertedPerson({}));
 
-    await assertPerson("any-key", { email: "any@example.com", name: "any-name", attributes: {} });
+    await assertPerson("any-key", person());
 
     expect(mockFetch.mock.calls[0]![1]!.headers).toMatchObject({
       Authorization: "Bearer any-key",
@@ -118,9 +150,7 @@ describe("assertPerson", () => {
   it("throws Attio's status and message when Attio refuses the write", async () => {
     mockFetch.mockResolvedValue(new Response('{"message":"Unknown attribute"}', { status: 400 }));
 
-    await expect(
-      assertPerson("any-key", { email: "any@example.com", name: "any-name", attributes: {} }),
-    ).rejects.toMatchObject({
+    await expect(assertPerson("any-key", person())).rejects.toMatchObject({
       name: "AttioRequestError",
       operation: "assert person",
       status: 400,
@@ -131,11 +161,7 @@ describe("assertPerson", () => {
   it("throws without a status when Attio never answers", async () => {
     mockFetch.mockRejectedValue(new Error("any network error"));
 
-    const error = await assertPerson("any-key", {
-      email: "any@example.com",
-      name: "any-name",
-      attributes: {},
-    }).catch((err: unknown) => err);
+    const error = await assertPerson("any-key", person()).catch((err: unknown) => err);
 
     expect(error).toBeInstanceOf(AttioRequestError);
     expect(error).toMatchObject({ status: undefined });

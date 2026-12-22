@@ -48,49 +48,77 @@ export class AttioRequestError extends Error {
   }
 }
 
+export type PersonAttributes = Partial<Record<AttioPersonAttribute, string | undefined>>;
+
 export interface PersonFields {
   email: string;
-  name: string;
-  /** Written only when present, so a form that lacks one leaves Attio's value alone. */
-  attributes: Partial<Record<AttioPersonAttribute, string | undefined>>;
+  /**
+   * Written on every submission, such as the latest consent. A value left
+   * undefined is not sent, so it leaves Attio's alone.
+   */
+  attributes: PersonAttributes;
+  /**
+   * Written only where Attio has no value yet: the name and where the
+   * visitor first came from. A form anyone can fill in must not change
+   * what Attio already knows about a person.
+   */
+  firstValues: { name?: string | undefined; attributes?: PersonAttributes };
 }
 
 /**
  * Create the person with this email address, or update the one that has it.
  * Returns their record id.
  *
- * The name is written only when the record has none, so a form submission
- * cannot rename someone Attio already knows. Attio's upsert has no "only if
- * empty" option, so the name goes in a second write once the upsert shows the
- * record has none.
+ * Attio's upsert has no "only if empty" option, so the upsert sends only the
+ * email and `attributes`, and a second write adds the `firstValues` that the
+ * record it returns has no value for. A person Attio already knows in full
+ * gets one call.
+ *
+ * `multiselect_values=add` keeps the person's other email addresses: by default
+ * the upsert replaces the whole list with the one address sent here.
  */
 export async function assertPerson(apiKey: string, fields: PersonFields): Promise<string> {
-  const values: Record<string, unknown> = {
-    email_addresses: [{ email_address: fields.email }],
-  };
-  for (const [key, value] of Object.entries(fields.attributes)) {
-    if (value === undefined) continue;
-    // `Object.entries` widens the key to string; `PersonFields` admits only
-    // the keys of ATTIO_PERSON_ATTRIBUTES.
-    values[ATTIO_PERSON_ATTRIBUTES[key as AttioPersonAttribute]] = value;
-  }
-
   const body = await request<{
-    data: { id: { record_id: string }; values: { name?: unknown[] } };
-  }>(apiKey, "assert person", "PUT", "/v2/objects/people/records?matching_attribute=email_addresses", {
-    data: { values },
+    data: { id: { record_id: string }; values: Record<string, unknown[] | undefined> };
+  }>(apiKey, "assert person", "PUT", "/v2/objects/people/records?matching_attribute=email_addresses&multiselect_values=add", {
+    data: {
+      values: {
+        email_addresses: [{ email_address: fields.email }],
+        ...attributeValues(fields.attributes),
+      },
+    },
   });
   const recordId = body.data.id.record_id;
+  const stored = body.data.values;
+  const isEmpty = (slug: string) => !stored[slug]?.length;
 
-  if (!body.data.values.name?.length) {
-    const { firstName, lastName } = splitName(fields.name);
-    await request(apiKey, "name person", "PATCH", `/v2/objects/people/records/${recordId}`, {
-      data: {
-        values: { name: [{ first_name: firstName, last_name: lastName, full_name: fields.name }] },
-      },
+  const missing: Record<string, unknown> = {};
+  const { name } = fields.firstValues;
+  if (name && isEmpty("name")) {
+    const { firstName, lastName } = splitName(name);
+    missing.name = [{ first_name: firstName, last_name: lastName, full_name: name }];
+  }
+  for (const [slug, value] of Object.entries(attributeValues(fields.firstValues.attributes ?? {}))) {
+    if (isEmpty(slug)) missing[slug] = value;
+  }
+  if (Object.keys(missing).length > 0) {
+    await request(apiKey, "fill person", "PATCH", `/v2/objects/people/records/${recordId}`, {
+      data: { values: missing },
     });
   }
   return recordId;
+}
+
+/** The attributes under their Attio slugs, leaving out the undefined and empty ones. */
+function attributeValues(attributes: PersonAttributes): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const [key, value] of Object.entries(attributes)) {
+    if (!value) continue;
+    // `Object.entries` widens the key to string; `PersonAttributes` admits
+    // only the keys of ATTIO_PERSON_ATTRIBUTES.
+    values[ATTIO_PERSON_ATTRIBUTES[key as AttioPersonAttribute]] = value;
+  }
+  return values;
 }
 
 /** Whether the person already has an entry on `list` (a list slug or id). */

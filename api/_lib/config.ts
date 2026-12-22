@@ -17,7 +17,7 @@ export interface FormsConfig {
   isProduction: boolean;
   /** Undefined only in production with the variable missing, which refuses every form. */
   turnstileSecretKey: string | undefined;
-  /** Without it the form writes nothing to Attio. */
+  /** Without it a preview writes nothing to Attio, and production refuses every form. */
   attioApiKey: string | undefined;
   /** Without it no email is sent and nobody is added to the marketing list. */
   sendGridApiKey: string | undefined;

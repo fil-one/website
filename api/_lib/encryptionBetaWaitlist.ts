@@ -113,6 +113,13 @@ export async function joinEncryptionBetaWaitlist(
     return errorResponse(400, "The spam check failed. Reload the page and try again.");
   }
 
+  // Without the key nothing would be saved, so production must not answer
+  // "joined". Previews have no key on purpose and carry on.
+  if (config.isProduction && !config.attioApiKey) {
+    console.error("[encryption-beta-waitlist] ATTIO_API_KEY is not set");
+    return errorResponse(503, "We couldn't save your signup. Try again in a minute.");
+  }
+
   let isFirstSignup: boolean;
   try {
     isFirstSignup = await recordSignup(submission, config, now);
@@ -149,19 +156,25 @@ async function recordSignup(
   const { source } = submission;
   const personId = await assertPerson(apiKey, {
     email: submission.email,
-    name: submission.name,
     attributes: {
       consentAt: now.toISOString(),
       // Only a tick is written: an unticked box on this form must not clear an
       // opt-in the person gave on another one.
       marketingOptInAt: submission.marketingOptIn ? now.toISOString() : undefined,
-      landingPage: source.landingPage,
-      referrer: source.referrer,
-      utmSource: source.utmSource,
-      utmMedium: source.utmMedium,
-      utmCampaign: source.utmCampaign,
-      utmTerm: source.utmTerm,
-      utmContent: source.utmContent,
+    },
+    // Where they first came from: a repeat signup must not erase the campaign
+    // that brought them.
+    firstValues: {
+      name: submission.name,
+      attributes: {
+        landingPage: source.landingPage,
+        referrer: source.referrer,
+        utmSource: source.utmSource,
+        utmMedium: source.utmMedium,
+        utmCampaign: source.utmCampaign,
+        utmTerm: source.utmTerm,
+        utmContent: source.utmContent,
+      },
     },
   });
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { describeVisit, getVisitSource, rememberVisitSource } from "./visitSource";
+import { describeVisit } from "./visitSource";
 
 describe("describeVisit", () => {
   it("records the landing page and referrer", () => {
@@ -58,8 +58,29 @@ describe("rememberVisitSource and getVisitSource", () => {
     });
   }
 
+  /** A page load: the module starts again, as it does in the browser. */
+  async function load(href: string) {
+    visit(href);
+    vi.resetModules();
+    const page = await import("./visitSource");
+    page.rememberVisitSource();
+    return page;
+  }
+
+  function acceptAnalytics() {
+    document.cookie = `cookieyes-consent=${encodeURIComponent("consent:yes,analytics:yes,advertisement:no")}`;
+  }
+
+  function updateConsent(accepted: string[]) {
+    document.dispatchEvent(new CustomEvent("cookieyes_consent_update", { detail: { accepted } }));
+  }
+
+  const CAMPAIGN_PAGE = "https://www.filone.com/?utm_campaign=first-page";
+  const FORM_PAGE = "https://www.filone.com/waitlist/client-side-encryption";
+
   beforeEach(() => {
     sessionStorage.clear();
+    document.cookie = "cookieyes-consent=; max-age=0";
   });
 
   afterEach(() => {
@@ -71,26 +92,61 @@ describe("rememberVisitSource and getVisitSource", () => {
     vi.restoreAllMocks();
   });
 
-  it("keeps the first page of the visit, not the page the form is on", () => {
-    visit("https://www.filone.com/?utm_campaign=first-page");
-    rememberVisitSource();
-    visit("https://www.filone.com/waitlist/client-side-encryption");
-    rememberVisitSource();
+  it("keeps the first page of the visit, not the page the form is on, without any consent", async () => {
+    const page = await load(CAMPAIGN_PAGE);
+    visit(FORM_PAGE);
 
-    expect(getVisitSource()).toMatchObject({
-      landingPage: "https://www.filone.com/?utm_campaign=first-page",
+    expect(page.getVisitSource()).toMatchObject({
+      landingPage: CAMPAIGN_PAGE,
       utmCampaign: "first-page",
     });
   });
 
-  it("falls back to the current page when storage is blocked", () => {
+  it("stores nothing before the visitor accepts analytics cookies", async () => {
+    await load(CAMPAIGN_PAGE);
+
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("stores nothing when the visitor accepts only advertisement cookies", async () => {
+    await load(CAMPAIGN_PAGE);
+    updateConsent(["necessary", "advertisement"]);
+
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("keeps the first page across a reload when analytics was accepted on an earlier visit", async () => {
+    acceptAnalytics();
+    await load(CAMPAIGN_PAGE);
+    const page = await load(FORM_PAGE);
+
+    expect(page.getVisitSource()).toMatchObject({ landingPage: CAMPAIGN_PAGE });
+  });
+
+  it("keeps the first page across a reload when analytics is accepted in the banner", async () => {
+    await load(CAMPAIGN_PAGE);
+    updateConsent(["necessary", "analytics"]);
+    acceptAnalytics();
+    const page = await load(FORM_PAGE);
+
+    expect(page.getVisitSource()).toMatchObject({ landingPage: CAMPAIGN_PAGE });
+  });
+
+  it("removes the stored page when the visitor withdraws analytics consent", async () => {
+    acceptAnalytics();
+    await load(CAMPAIGN_PAGE);
+    updateConsent(["necessary"]);
+
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("falls back to the current page when storage is blocked", async () => {
+    acceptAnalytics();
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new Error("any storage error");
     });
-    visit("https://www.filone.com/waitlist/client-side-encryption");
+    const page = await load(FORM_PAGE);
 
-    expect(getVisitSource()).toMatchObject({
-      landingPage: "https://www.filone.com/waitlist/client-side-encryption",
-    });
+    expect(page.getVisitSource()).toMatchObject({ landingPage: FORM_PAGE });
   });
 });
