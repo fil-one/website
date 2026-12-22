@@ -20,6 +20,8 @@ import {
   PRICE_PER_TB_SHORT,
   PRICE_PER_TB_MONTH,
   PRICE_AMOUNT,
+  WASABI_PRICE_PER_TB,
+  BACKBLAZE_PRICE_PER_TB,
 } from "../src/lib/pricing.constants.mjs";
 
 export const BASE_URL = "https://www.filone.com";
@@ -156,7 +158,7 @@ export const ROUTE_META = {
   "/lp/price": {
     title: `${PRICE_PER_TB_MONTH}, switch and save · Fil One`,
     description:
-      `Compare flat-rate S3-compatible storage side by side. Fil One is ${PRICE_PER_TB_SHORT} with $0 egress and no per-request fees. Wasabi is $7.99/TB and Backblaze B2 $6.95/TB.`,
+      `Compare flat-rate S3-compatible storage side by side. Fil One is ${PRICE_PER_TB_SHORT} with $0 egress and no per-request fees. Wasabi is $${WASABI_PRICE_PER_TB.toFixed(2)}/TB and Backblaze B2 $${BACKBLAZE_PRICE_PER_TB.toFixed(2)}/TB.`,
   },
 
   // ── Product / solutions / marketing pages ─────────────────────────────────
