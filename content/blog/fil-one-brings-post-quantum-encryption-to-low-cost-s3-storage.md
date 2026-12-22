@@ -1,12 +1,14 @@
 ---
 title: "Fil One brings post-quantum encryption to low-cost S3 storage"
-description: "Post-quantum protection is already live on both S3 regions and reaches every Fil One endpoint in early 2027, at $5.99 per TB per month with free egress."
+description: "Post-quantum protection is already live on both S3 regions and reaches every Fil One endpoint in early 2027, at $5.99 per TB per month with $0 egress on paid plans (subject to fair use)."
 date: 2026-12-22
 author: "Fil One Team"
 tags: ["Company"]
+image: "/blog/fil-one-brings-post-quantum-encryption-to-low-cost-s3-storage/cover.jpg"
+imageAlt: "A quantum computer with stacked metal plates, coils and fine wiring hangs between two glowing white rings, in the aisle of a data center lined with dark server racks and blue lights."
 ---
 
-**Fil One, S3-compatible object storage with regions in the EU and North America, is bringing post-quantum encryption to every endpoint in early 2027, at $5.99 per TB per month with free egress. Post-quantum protection is already live on both S3 regions and on browser connections to the Fil One console, sign-in and website. Client-side encryption, so you can hold your own keys, opens in beta in the first half of 2027. The waitlist is open now.**
+**Fil One, S3-compatible object storage with regions in the EU and North America, is bringing post-quantum encryption to every endpoint in early 2027, at $5.99 per TB per month with $0 egress on paid plans (subject to fair use). Post-quantum protection is already live on both S3 regions and on browser connections to the Fil One console, sign-in and website. Client-side encryption, so you can hold your own keys, opens in beta in the first half of 2027. The waitlist is open now.**
 
 **The short version:** the post-quantum protection Amazon S3 offers, at about a quarter of the price, with free egress. Backblaze B2 and Wasabi did not offer it on their S3 storage endpoints when we tested in December 2026.
 
@@ -54,7 +56,7 @@ Some teams must hold their own encryption keys because a regulator, a customer c
 ## Why teams switch to Fil One
 
 - **Standard S3.** Point your existing tools at a new endpoint. No new SDK, no proprietary format.
-- **One flat price.** $5.99 per TB per month, $0 egress, no API request fees.
+- **One flat price.** $5.99 per TB per month, $0 egress on paid plans (subject to fair use), no API request fees.
 - **Your region.** Choose the EU or North America when you create a bucket.
 - **Controls auditors accept.** Object Lock and full version history.
 - **Leaving costs nothing.** Standard S3 in, standard S3 out, with free egress.
@@ -76,11 +78,11 @@ For data in transit, yes: on both S3 regions and on browser connections to the c
 
 ### How does Fil One compare with other S3 storage on post-quantum encryption?
 
-Fil One uses the same post-quantum key exchange as Amazon S3 for $5.99 per TB per month with free egress. Amazon lists $23 per TB plus about $90 per TB to move data out. Backblaze B2, Wasabi, IDrive e2 and Storj did not offer it on their S3 endpoints when we tested in December 2026.
+Fil One uses the same post-quantum key exchange as Amazon S3 for $5.99 per TB per month with $0 egress on paid plans (subject to fair use). Amazon lists $23 per TB plus about $90 per TB to move data out. Backblaze B2, Wasabi, IDrive e2 and Storj did not offer it on their S3 endpoints when we tested in December 2026.
 
 ### Does post-quantum protection cost extra?
 
-No. It is included at $5.99 per TB per month with $0 egress.
+No. It is included at $5.99 per TB per month with $0 egress on paid plans (subject to fair use).
 
 ### Do I need to migrate buckets or change code?
 
