@@ -117,7 +117,7 @@ const EncryptionBetaWaitlistPage = () => {
 
           {/* Header */}
           <div className="flex flex-col gap-3">
-            <h1 className="m-0 font-display font-medium text-[28px] md:text-[36px] leading-[1.15] tracking-[-0.02em] text-zinc-950">
+            <h1 className="m-0 text-balance font-display font-medium text-[28px] md:text-[36px] leading-[1.15] tracking-[-0.02em] text-zinc-950">
               Join the client-side encryption beta waitlist
             </h1>
             <p className="m-0 font-sans font-normal text-[15px] leading-[1.6] text-zinc-500">
