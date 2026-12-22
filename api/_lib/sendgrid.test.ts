@@ -46,19 +46,18 @@ describe("sendTemplateEmail", () => {
   });
 });
 
-describe("sendTemplateEmail with a sender name and a reply-to address", () => {
-  it("sends them with the email", async () => {
+describe("sendTemplateEmail with a reply-to address", () => {
+  it("sends it with the email, still from Fil One", async () => {
     await sendTemplateEmail({
       apiKey: "any-key",
       templateId: "any-template",
       to: "any@example.com",
       data: {},
-      fromName: "any-sender",
       replyTo: "any-reply@example.com",
     });
 
     expect(sentRequest().body).toMatchObject({
-      from: { email: "no-reply@filone.ai", name: "any-sender" },
+      from: { email: "no-reply@filone.ai", name: "Fil One" },
       reply_to: { email: "any-reply@example.com" },
     });
   });

@@ -159,8 +159,8 @@ interface LeadForm<S extends LeadSubmission> {
   /** Title of the note and subject of the team's email, so the team sees which form it was. */
   noteTitle: string;
   toRecord: (submission: S) => LeadRecord;
-  /** The follow-up email, for the forms that send one, and its sender's name. */
-  followUp?: { template: SendGridTemplate; fromName: string };
+  /** The follow-up email's template, for the forms that send one. */
+  followUpTemplate?: SendGridTemplate;
 }
 
 type LeadFormHandler = (request: Request, config: FormsConfig, now: Date) => Promise<Response>;
@@ -210,7 +210,7 @@ export const LEAD_FORMS: Record<string, LeadFormHandler> = {
         ...answer("About their business", s.about),
       ],
     }),
-    followUp: { template: "partnerApply", fromName: "Fil One Partner Program" },
+    followUpTemplate: "partnerApply",
   }),
   [FORM_PATHS.hostApply]: defineLeadForm({
     path: FORM_PATHS.hostApply,
@@ -233,7 +233,7 @@ export const LEAD_FORMS: Record<string, LeadFormHandler> = {
         ...answer("About their platform", s.aboutPlatform),
       ],
     }),
-    followUp: { template: "hostApply", fromName: "Fil One team" },
+    followUpTemplate: "hostApply",
   }),
   [FORM_PATHS.trustRequest]: defineLeadForm({
     path: FORM_PATHS.trustRequest,
@@ -251,7 +251,7 @@ export const LEAD_FORMS: Record<string, LeadFormHandler> = {
         ],
       };
     },
-    followUp: { template: "trustRequest", fromName: "Fil One" },
+    followUpTemplate: "trustRequest",
   }),
   [FORM_PATHS.support]: defineLeadForm({
     path: FORM_PATHS.support,
@@ -425,8 +425,8 @@ async function sendFollowUp<S extends LeadSubmission>(
   config: FormsConfig,
   log: string,
 ): Promise<void> {
-  if (!form.followUp) return;
-  const templateId = config.sendGridTemplateIds[form.followUp.template];
+  if (!form.followUpTemplate) return;
+  const templateId = config.sendGridTemplateIds[form.followUpTemplate];
   if (!config.sendGridApiKey || !templateId) {
     console.log(`${log} No SendGrid key or template here, no follow-up sent`);
     return;
@@ -436,7 +436,6 @@ async function sendFollowUp<S extends LeadSubmission>(
     templateId,
     to: submission.email,
     data: { firstName: getGreetingName(submission.firstName) },
-    fromName: form.followUp.fromName,
     replyTo: FORM_REPLY_TO,
   });
 }

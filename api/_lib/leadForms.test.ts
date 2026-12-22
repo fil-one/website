@@ -319,12 +319,12 @@ describe("submitLeadForm", () => {
   });
 
   it.each([
-    ["trust-request", "any-trust-template", "Fil One"],
-    ["partner-apply", "any-partner-template", "Fil One Partner Program"],
-    ["host-apply", "any-host-template", "Fil One team"],
+    ["trust-request", "any-trust-template"],
+    ["partner-apply", "any-partner-template"],
+    ["host-apply", "any-host-template"],
   ] as const)(
     "sends the %s follow-up from its template, with replies going to support",
-    async (form, templateId, fromName) => {
+    async (form, templateId) => {
       await submit(form, bodyFor(form));
 
       expect(sendgrid.sendTemplateEmail).toHaveBeenCalledWith({
@@ -332,7 +332,6 @@ describe("submitLeadForm", () => {
         templateId,
         to: "any@example.com",
         data: { firstName: "Ada" },
-        fromName,
         replyTo: FORM_REPLY_TO,
       });
     },
