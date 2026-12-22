@@ -4,7 +4,7 @@ import {
   WAITLIST_MARKETING_OPT_IN_TEXT,
   WAITLIST_TURNSTILE_ACTION,
 } from "../../src/lib/encryptionBetaWaitlist.js";
-import { addListEntry, addPersonNote, assertPerson, hasListEntry } from "./attio.js";
+import { addListEntry, addPersonNote, assertPerson, hasListEntry, splitName } from "./attio.js";
 import type { FormsConfig } from "./config.js";
 import { addMarketingContact, sendTemplateEmail } from "./sendgrid.js";
 import { verifyTurnstileToken } from "./turnstile.js";
@@ -18,7 +18,8 @@ export const WAITLIST_ATTIO_LIST = "encryption_beta_waitlist";
  */
 const FormSourceSchema = z
   .object({
-    landingPage: z.url().max(2048),
+    // Left out when the page cannot know where the visit started.
+    landingPage: z.url().max(2048).optional(),
     referrer: z.string().max(2048).optional(),
     utmSource: z.string().max(200).optional(),
     utmMedium: z.string().max(200).optional(),
@@ -31,7 +32,7 @@ const FormSourceSchema = z
 /**
  * A signup as the page sends it (buildWaitlistRequest).
  *
- * `website` is the honeypot: a field the page hides from people, so only a bot
+ * `extraDetails` is the honeypot: a field the page hides from people, so only a bot
  * filling every input sets it. It is accepted here, not refused, so the bot
  * sees the same answer a person does; the handler drops the submission.
  */
@@ -47,7 +48,7 @@ export const WaitlistRequestSchema = z
     // The optional "other communications" checkbox (WAITLIST_MARKETING_OPT_IN_TEXT).
     marketingOptIn: z.boolean(),
     turnstileToken: z.string().min(1).max(2048),
-    website: z.string().max(2048).optional(),
+    extraDetails: z.string().max(2048).optional(),
     source: FormSourceSchema,
   })
   .strict();
@@ -64,8 +65,8 @@ type WaitlistSubmission = z.output<typeof WaitlistRequestSchema>;
  * Turnstile and the honeypot are checked before anything is written.
  *
  * Every accepted request gets the same answer, whether the address is new, was
- * already on the list, or filled the honeypot, so the endpoint cannot be used
- * to find out who signed up. Only a first signup sends the email, so each
+ * already on the list, or filled the honeypot, so the answer does not say who
+ * signed up. Only a first signup sends the email, so each
  * address receives it once however often the form is posted.
  */
 export async function joinEncryptionBetaWaitlist(
@@ -88,7 +89,7 @@ export async function joinEncryptionBetaWaitlist(
   }
   const submission = parsed.data;
 
-  if (submission.website) {
+  if (submission.extraDetails) {
     console.warn("[encryption-beta-waitlist] Honeypot filled, submission dropped");
     return joinedResponse();
   }
@@ -140,7 +141,8 @@ export async function joinEncryptionBetaWaitlist(
 
 /**
  * Write the signup to Attio. Returns whether the person was new to the
- * waitlist; a repeat updates their details and adds nothing else.
+ * waitlist. A repeat updates the consent and opt-in times, fills in what Attio
+ * did not know, and gets a note only when it ticks the communications box.
  */
 async function recordSignup(
   submission: WaitlistSubmission,
@@ -178,10 +180,12 @@ async function recordSignup(
     },
   });
 
-  if (await hasListEntry(apiKey, WAITLIST_ATTIO_LIST, personId)) {
+  const isFirstSignup = !(await hasListEntry(apiKey, WAITLIST_ATTIO_LIST, personId));
+  if (isFirstSignup) {
+    await addListEntry(apiKey, WAITLIST_ATTIO_LIST, personId);
+  } else if (!submission.marketingOptIn) {
     return false;
   }
-  await addListEntry(apiKey, WAITLIST_ATTIO_LIST, personId);
 
   // The person is on the list now. A failed note must not fail the request:
   // the visitor would retry, find themselves on the list, and get no email.
@@ -189,10 +193,12 @@ async function recordSignup(
     await addPersonNote(
       apiKey,
       personId,
-      "Joined the client-side encryption beta waitlist",
+      isFirstSignup
+        ? "Joined the client-side encryption beta waitlist"
+        : "Opted in to communications on the client-side encryption beta waitlist",
       [
         ...(submission.company ? [`Company: ${submission.company}`] : []),
-        `Signed up from: ${source.landingPage}`,
+        ...(source.landingPage ? [`Signed up from: ${source.landingPage}`] : []),
         `Consent given ${now.toISOString()}: "${WAITLIST_CONSENT_TEXT}"`,
         ...(submission.marketingOptIn
           ? [`Opted in ${now.toISOString()}: "${WAITLIST_MARKETING_OPT_IN_TEXT}"`]
@@ -205,7 +211,24 @@ async function recordSignup(
       error: err,
     });
   }
-  return true;
+  return isFirstSignup;
+}
+
+/** Longer than nearly every first name, and too short to carry a message. */
+const MAX_GREETING_NAME_LENGTH = 40;
+
+/**
+ * The first name to greet the person by, or an empty string when what they typed
+ * could be more than a name. Nobody has confirmed the address yet, so the email
+ * may reach a stranger: mail apps turn text such as "evil.example/x" into a link.
+ */
+export function getGreetingName(name: string): string {
+  const { firstName } = splitName(name);
+  const isUnsafe =
+    /[\r\n\u2028\u2029]/.test(name) ||
+    /[/:.@]/.test(firstName) ||
+    firstName.length > MAX_GREETING_NAME_LENGTH;
+  return isUnsafe ? "" : firstName;
 }
 
 async function sendConfirmation(submission: WaitlistSubmission, config: FormsConfig) {
@@ -217,7 +240,7 @@ async function sendConfirmation(submission: WaitlistSubmission, config: FormsCon
     apiKey: config.sendGridApiKey,
     templateId: config.sendGridWaitlistTemplateId,
     to: submission.email,
-    data: { name: submission.name },
+    data: { name: getGreetingName(submission.name) },
   });
 }
 
@@ -231,7 +254,6 @@ async function addToMarketingList(submission: WaitlistSubmission, config: FormsC
     apiKey: config.sendGridApiKey,
     listId: config.sendGridMarketingListId,
     email: submission.email,
-    name: submission.name,
   });
 }
 

@@ -12,11 +12,18 @@ const attio = vi.hoisted(() => ({
 const verifyTurnstileToken = vi.hoisted(() => vi.fn());
 const sendgrid = vi.hoisted(() => ({ sendTemplateEmail: vi.fn(), addMarketingContact: vi.fn() }));
 
-vi.mock("./attio.js", () => attio);
+vi.mock("./attio.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./attio.js")>()),
+  ...attio,
+}));
 vi.mock("./turnstile.js", () => ({ verifyTurnstileToken }));
 vi.mock("./sendgrid.js", () => sendgrid);
 
-import { WAITLIST_ATTIO_LIST, joinEncryptionBetaWaitlist } from "./encryptionBetaWaitlist.js";
+import {
+  WAITLIST_ATTIO_LIST,
+  getGreetingName,
+  joinEncryptionBetaWaitlist,
+} from "./encryptionBetaWaitlist.js";
 
 /** Production with every key set; each test overrides what it is about. */
 function buildConfig(overrides: Partial<FormsConfig> = {}): FormsConfig {
@@ -92,7 +99,7 @@ describe("joinEncryptionBetaWaitlist", () => {
   });
 
   it("answers a filled honeypot as a signup and writes nothing", async () => {
-    await expect(submit(buildSubmission({ website: "https://any.example" }))).resolves.toStrictEqual(
+    await expect(submit(buildSubmission({ extraDetails: "any text" }))).resolves.toStrictEqual(
       JOINED,
     );
 
@@ -160,7 +167,7 @@ describe("joinEncryptionBetaWaitlist", () => {
       apiKey: "any-sendgrid-key",
       templateId: "any-template",
       to: "ada@example.com",
-      data: { name: "Ada Lovelace" },
+      data: { name: "Ada" },
     });
   });
 
@@ -239,7 +246,6 @@ describe("joinEncryptionBetaWaitlist", () => {
       apiKey: "any-sendgrid-key",
       listId: "any-list",
       email: "ada@example.com",
-      name: "Ada Lovelace",
     });
   });
 
@@ -258,7 +264,7 @@ describe("joinEncryptionBetaWaitlist", () => {
   });
 
   it("keeps a filled honeypot off the marketing list", async () => {
-    await submit(buildSubmission({ website: "https://any.example", marketingOptIn: true }));
+    await submit(buildSubmission({ extraDetails: "any text", marketingOptIn: true }));
 
     expect(sendgrid.addMarketingContact).not.toHaveBeenCalled();
   });
@@ -271,6 +277,38 @@ describe("joinEncryptionBetaWaitlist", () => {
     expect(attio.addListEntry).not.toHaveBeenCalled();
     expect(attio.addPersonNote).not.toHaveBeenCalled();
     expect(sendgrid.sendTemplateEmail).not.toHaveBeenCalled();
+  });
+
+  it("notes the opt-in text on a repeat signup that ticks the communications box", async () => {
+    attio.hasListEntry.mockResolvedValue(true);
+
+    await submit(
+      buildSubmission({ marketingOptIn: true }),
+      buildConfig(),
+      new Date("2026-12-09T12:00:00.000Z"),
+    );
+
+    expect(attio.addPersonNote).toHaveBeenCalledWith(
+      "any-attio-key",
+      "any-record",
+      "Opted in to communications on the client-side encryption beta waitlist",
+      expect.stringContaining(
+        'Opted in 2026-12-09T12:00:00.000Z: "I agree to receive other communications from Fil One."',
+      ),
+    );
+    expect(attio.addListEntry).not.toHaveBeenCalled();
+    expect(sendgrid.sendTemplateEmail).not.toHaveBeenCalled();
+  });
+
+  it("saves a signup whose landing page is unknown, and leaves it out of the note", async () => {
+    await expect(submit(buildSubmission({ source: {} }))).resolves.toStrictEqual(JOINED);
+
+    expect(attio.addPersonNote).toHaveBeenCalledWith(
+      "any-attio-key",
+      "any-record",
+      expect.any(String),
+      expect.not.stringContaining("Signed up from"),
+    );
   });
 
   it("answers 502 and sends no email when Attio fails", async () => {
@@ -330,5 +368,26 @@ describe("joinEncryptionBetaWaitlist", () => {
     );
 
     expect(sendgrid.addMarketingContact).not.toHaveBeenCalled();
+  });
+});
+
+describe("getGreetingName", () => {
+  it.each([
+    ["Ada Lovelace", "Ada"],
+    ["José", "José"],
+    ["Ada K. Lovelace", "Ada"],
+  ])("greets %j by first name", (name, expected) => {
+    expect(getGreetingName(name)).toBe(expected);
+  });
+
+  it.each([
+    ["a slash", "evil/x now"],
+    ["a colon", "https:evil now"],
+    ["a dot", "evil.example now"],
+    ["an at sign", "any@evil now"],
+    ["a line break", "Ada\nLovelace"],
+    ["more than 40 characters", "a".repeat(41)],
+  ])("greets nobody by name when the name has %s", (_case, name) => {
+    expect(getGreetingName(name)).toBe("");
   });
 });

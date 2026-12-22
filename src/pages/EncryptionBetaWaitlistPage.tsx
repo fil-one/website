@@ -2,7 +2,7 @@ import { useState } from "react";
 import { trackEvent } from "@/lib/analytics";
 import PlatformNavbar from "@/components/PlatformNavbar";
 import Footer from "@/components/Footer";
-import { TurnstileWidget } from "@/components/TurnstileWidget";
+import { TURNSTILE_FAILED_MESSAGE, TurnstileWidget } from "@/components/TurnstileWidget";
 import { useSeo } from "@/hooks/useSeo";
 import {
   TextField,
@@ -20,7 +20,13 @@ import {
   type WaitlistFields,
 } from "@/lib/encryptionBetaWaitlist";
 import { getVisitSource } from "@/lib/visitSource";
-import { validateFields, hasErrors, focusFirstInvalid, type FieldErrors } from "@/lib/formValidation";
+import {
+  validateFields,
+  hasErrors,
+  focusFirstInvalid,
+  getInvalidEmailMessage,
+  type FieldErrors,
+} from "@/lib/formValidation";
 
 type WaitlistField = "name" | "email";
 
@@ -39,10 +45,11 @@ const EncryptionBetaWaitlistPage = () => {
     name: "",
     email: "",
     company: "",
-    website: "",
+    extraDetails: "",
     marketingOptIn: false,
   });
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileFailed, setTurnstileFailed] = useState(false);
   const [turnstileReset, setTurnstileReset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -56,27 +63,36 @@ const EncryptionBetaWaitlistPage = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // React clears currentTarget once this handler first awaits.
+    const formElement = e.currentTarget;
+    setError(null);
     const fieldErrors = validateFields<WaitlistField>({
       name: { value: form.name, required: true },
       email: { value: form.email, required: true, email: true },
     });
     setErrors(fieldErrors);
     if (hasErrors(fieldErrors)) {
-      focusFirstInvalid(e.currentTarget);
+      focusFirstInvalid(formElement);
       return;
     }
     if (!turnstileToken) {
-      setError("Wait for the spam check above to finish, then try again.");
+      // A failed check already shows its own message, and waiting won't help.
+      if (!turnstileFailed) setError("Wait for the spam check above to finish, then try again.");
       return;
     }
 
     setLoading(true);
-    setError(null);
     const result = await submitWaitlist(
       buildWaitlistRequest(form, turnstileToken, getVisitSource()),
     );
     setLoading(false);
 
+    if ("invalidField" in result) {
+      // Refused before the spam check, so the token is still unspent.
+      setErrors({ [result.invalidField]: getInvalidEmailMessage() });
+      focusFirstInvalid(formElement);
+      return;
+    }
     if ("error" in result) {
       setError(result.error);
       // A token works once, so a retry needs a new one.
@@ -89,6 +105,8 @@ const EncryptionBetaWaitlistPage = () => {
       page: window.location.pathname,
     });
   };
+
+  const formError = error ?? (turnstileFailed ? TURNSTILE_FAILED_MESSAGE : null);
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-white">
@@ -114,7 +132,7 @@ const EncryptionBetaWaitlistPage = () => {
               We'll email {form.email} when the beta opens.
             </FormSuccess>
           ) : (
-            <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
+            <form onSubmit={handleSubmit} data-hs-do-not-collect="true" className="flex flex-col gap-6" noValidate>
 
               <TextField
                 label="Full name"
@@ -151,17 +169,18 @@ const EncryptionBetaWaitlistPage = () => {
               />
 
               {/* Honeypot: kept off screen and out of the tab order, so only a
-                  bot that fills every input sets it. */}
+                  bot that fills every input sets it. Its name matches nothing a
+                  browser or password manager fills in for a person. */}
               <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
                 <label>
-                  Website
+                  Extra details
                   <input
                     type="text"
-                    name="website"
+                    name="extraDetails"
                     tabIndex={-1}
                     autoComplete="off"
-                    value={form.website}
-                    onChange={set("website")}
+                    value={form.extraDetails}
+                    onChange={set("extraDetails")}
                   />
                 </label>
               </div>
@@ -187,7 +206,11 @@ const EncryptionBetaWaitlistPage = () => {
 
               <TurnstileWidget
                 action={WAITLIST_TURNSTILE_ACTION}
-                onToken={setTurnstileToken}
+                onToken={(token) => {
+                  setTurnstileToken(token);
+                  if (token) setTurnstileFailed(false);
+                }}
+                onFailure={() => setTurnstileFailed(true)}
                 resetSignal={turnstileReset}
               />
 
@@ -195,7 +218,7 @@ const EncryptionBetaWaitlistPage = () => {
                 <SubmitButton loading={loading}>
                   {loading ? "Joining…" : "Join the waitlist"}
                 </SubmitButton>
-                {error && <FormError>{error}</FormError>}
+                {formError && <FormError>{formError}</FormError>}
               </div>
 
             </form>

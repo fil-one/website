@@ -32,12 +32,17 @@ src/
 ├── hooks/              # useSeo, useLang, useInView, useScrollTracking
 ├── lib/
 │   ├── pricing.ts      # Prices and competitor rates (pricing.constants.mjs holds the raw numbers)
+│   ├── encryptionBetaWaitlist.ts # The waitlist form's side of its function
+│   ├── visitSource.ts  # First page, referrer and UTM tags sent with that form
 │   ├── hubspot.ts      # Portal ID, form GUIDs, Forms API submit helper
 │   ├── console-url.ts  # Host-aware console links (see "Demo-alias domain")
 │   ├── s3-endpoint.ts  # S3 endpoint quoted in code samples
 │   ├── i18n.ts         # English/Spanish copy for the shared navbar and footer
 │   └── analytics.ts    # Event, CTA, and docs-click tracking
 └── test/               # Test setup and the route/SEO parity test
+api/
+├── forms/              # Vercel functions the forms post to
+└── _lib/               # Their code and tests, which Vercel does not deploy as functions
 ```
 
 ## Getting started
@@ -59,7 +64,7 @@ npm run dev
 | `npm run build:dev` | Development-mode build |
 | `npm run preview` | Preview production build locally |
 | `npm run lint` | Run ESLint |
-| `npm run typecheck` | Type-check app and Node configs |
+| `npm run typecheck` | Type-check app, Node and API configs |
 | `npm test` | Run tests once |
 | `npm run test:watch` | Run tests in watch mode |
 
@@ -91,6 +96,21 @@ The prerender (`scripts/prerender.mjs`) writes one static page per post at `/blo
 ## Deployment
 
 Deployed on **Vercel**. Pushing to `main` triggers a production deployment automatically. Every route is prerendered to its own file, so `vercel.json` has no SPA fallback: any other path gets `404.html` (the prerendered NotFound page) with a 404 status. A new route must therefore be prerendered, or expanded by the prerender like `/blog/:slug`, or it will 404 on Vercel.
+
+### Form functions
+
+The waitlist form posts to a Vercel function in `api/forms/`. Set its variables for the **Production** environment only, in **both** Vercel projects that build this repo (see below): a project without them refuses every signup on its own domains.
+
+| Variable | Use |
+|---|---|
+| `VITE_TURNSTILE_SITE_KEY` | Cloudflare Turnstile site key, read at build time. Its widget must allow every hostname the two projects serve |
+| `TURNSTILE_SECRET_KEY` | The matching secret. Without it production refuses every signup |
+| `ATTIO_API_KEY` | Saves signups. Without it production refuses every signup |
+| `SENDGRID_API_KEY` | Sends the confirmation and adds opted-in people to the Marketing list |
+| `SENDGRID_WAITLIST_TEMPLATE_ID` | Dynamic template of the confirmation. `{{name}}` is a first name, and empty when the name typed isn't safe to email |
+| `SENDGRID_MARKETING_LIST_ID` | Marketing list. Without it nobody is added |
+
+Previews and local runs use Cloudflare's testing keys, which pass every check, so the functions ignore the Attio and SendGrid variables there.
 
 ### Demo-alias domain
 

@@ -15,8 +15,9 @@ export const WAITLIST_TURNSTILE_ACTION = "encryption-beta-waitlist";
 
 /**
  * The privacy text the site's other forms show (ContactSales, HostApplyPage).
- * The endpoint stores these sentences with each signup in Attio, so the record
- * says what the person agreed to.
+ * The endpoint stores the consent text with a first signup in Attio, and the
+ * opt-in text whenever the box is ticked, so the record says what the person
+ * agreed to.
  */
 export const WAITLIST_CONSENT_TEXT =
   "By clicking submit, you consent to allow Fil One to store and process the information submitted.";
@@ -28,7 +29,7 @@ export interface WaitlistFields {
   email: string;
   company: string;
   /** The honeypot: hidden from people, so only a bot fills it. */
-  website: string;
+  extraDetails: string;
   /** The optional "other communications" checkbox. */
   marketingOptIn: boolean;
 }
@@ -44,7 +45,7 @@ export interface WaitlistRequest {
   consent: true;
   marketingOptIn: boolean;
   turnstileToken: string;
-  website?: string;
+  extraDetails?: string;
   source: VisitSource;
 }
 
@@ -63,19 +64,23 @@ export function buildWaitlistRequest(
     consent: true,
     marketingOptIn: fields.marketingOptIn,
     turnstileToken,
-    ...(fields.website ? { website: fields.website } : {}),
+    ...(fields.extraDetails ? { extraDetails: fields.extraDetails } : {}),
     source,
   };
 }
 
-export type WaitlistResult = { ok: true } | { ok: false; error: string };
+export type WaitlistResult =
+  | { ok: true }
+  /** The endpoint refused the address; the page shows its own message on the field. */
+  | { ok: false; invalidField: "email" }
+  | { ok: false; error: string };
 
 const GENERIC_ERROR = "Something went wrong. Try again in a minute.";
 const NETWORK_ERROR = "We couldn't reach Fil One. Check your connection and try again.";
 
 /**
  * Post a signup. Never throws: every failure comes back as a message to show
- * under the form.
+ * under the form, or as the field the endpoint refused.
  */
 export async function submitWaitlist(request: WaitlistRequest): Promise<WaitlistResult> {
   let response: Response;
@@ -89,23 +94,31 @@ export async function submitWaitlist(request: WaitlistRequest): Promise<Waitlist
     return { ok: false, error: NETWORK_ERROR };
   }
   if (response.ok) return { ok: true };
-  return { ok: false, error: await readErrorMessage(response) };
+  return { ok: false, ...(await readFailure(response)) };
 }
 
 /**
  * The endpoint's own message, for the answers whose message is written for the
  * visitor: a failed spam check (400) and a failed save or check (502, 503).
- * Any other 400 means the page built a body the endpoint refused, which the
- * visitor cannot fix, so they get the generic message.
+ * A 400 with the parser's issues means the endpoint refused the body itself. It
+ * is stricter about email addresses than the page's own check, so an issue there
+ * is one the visitor can fix; any other gets the generic message.
  */
-async function readErrorMessage(response: Response): Promise<string> {
-  if (![400, 502, 503].includes(response.status)) return GENERIC_ERROR;
+async function readFailure(
+  response: Response,
+): Promise<{ invalidField: "email" } | { error: string }> {
+  if (![400, 502, 503].includes(response.status)) return { error: GENERIC_ERROR };
   try {
-    const body = (await response.json()) as { message?: unknown; issues?: unknown };
-    // A refused body carries the parser's issues; its message is for developers.
-    if (body.issues !== undefined || typeof body.message !== "string") return GENERIC_ERROR;
-    return body.message;
+    const body = (await response.json()) as { message?: unknown; issues?: { path?: unknown[] }[] };
+    if (body.issues?.some((issue) => issue.path?.[0] === "email")) {
+      return { invalidField: "email" };
+    }
+    // The message beside the parser's issues is for developers.
+    if (body.issues !== undefined || typeof body.message !== "string") {
+      return { error: GENERIC_ERROR };
+    }
+    return { error: body.message };
   } catch {
-    return GENERIC_ERROR;
+    return { error: GENERIC_ERROR };
   }
 }

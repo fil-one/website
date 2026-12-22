@@ -1,5 +1,3 @@
-import { splitName } from "./attio.js";
-
 /**
  * The SendGrid calls the forms make: a confirmation email from a dynamic
  * template, and adding an opted-in person to the Marketing list. The email's
@@ -43,17 +41,18 @@ export async function sendTemplateEmail(params: {
  * gets marketing email, so the caller adds only people who ticked the opt-in.
  * SendGrid puts an unsubscribe link in every marketing send and keeps an
  * address that unsubscribed suppressed, even when it is added again.
+ *
+ * Only the address is sent. SendGrid would write a name over the one it has, and
+ * a form anyone can fill in must not rename an existing contact.
  */
 export async function addMarketingContact(params: {
   apiKey: string;
   listId: string;
   email: string;
-  name: string;
 }): Promise<SendGridResult> {
-  const { firstName, lastName } = splitName(params.name);
   return send(params.apiKey, "add marketing contact", "PUT", "/v3/marketing/contacts", {
     list_ids: [params.listId],
-    contacts: [{ email: params.email, first_name: firstName, last_name: lastName }],
+    contacts: [{ email: params.email }],
   });
 }
 
