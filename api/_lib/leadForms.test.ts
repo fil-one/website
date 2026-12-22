@@ -324,13 +324,26 @@ describe("submitLeadForm", () => {
     expect(sendgrid.sendTemplateEmail).not.toHaveBeenCalled();
   });
 
-  it("writes nothing to Attio without a key, and still sends the follow-up", async () => {
+  it("answers 503 and sends no follow-up when production has no Attio key", async () => {
     await expect(
       submit("trust-request", bodyFor("trust-request"), buildConfig({ attioApiKey: undefined })),
+    ).resolves.toStrictEqual({
+      status: 503,
+      body: { message: "We couldn't send your form. Try again in a minute." },
+    });
+    expect(sendgrid.sendTemplateEmail).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing to Attio on a preview without a key, and still answers received", async () => {
+    await expect(
+      submit(
+        "trust-request",
+        bodyFor("trust-request"),
+        buildConfig({ isProduction: false, attioApiKey: undefined }),
+      ),
     ).resolves.toStrictEqual(RECEIVED);
 
     expect(attio.assertPerson).not.toHaveBeenCalled();
-    expect(sendgrid.sendTemplateEmail).toHaveBeenCalledTimes(1);
   });
 });
 

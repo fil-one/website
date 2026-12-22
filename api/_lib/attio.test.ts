@@ -55,7 +55,7 @@ function person(overrides: Partial<PersonFields> = {}): PersonFields {
 }
 
 describe("assertPerson", () => {
-  it("upserts the person by email address with the always-written attributes, and returns their record id", async () => {
+  it("upserts the person by email address with the always-written attributes, keeps their other addresses, and returns their record id", async () => {
     answer(upsertedPerson({}));
 
     const recordId = await assertPerson(
@@ -68,7 +68,7 @@ describe("assertPerson", () => {
 
     expect(recordId).toBe("any-record");
     expect(sentRequest()).toStrictEqual({
-      url: "https://api.attio.com/v2/objects/people/records?matching_attribute=email_addresses",
+      url: "https://api.attio.com/v2/objects/people/records?matching_attribute=email_addresses&multiselect_values=add",
       method: "PUT",
       body: {
         data: {

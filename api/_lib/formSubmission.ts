@@ -122,6 +122,12 @@ export async function checkSubmission<S extends CommonSubmission>(params: {
     console.warn(`${log} Turnstile refused the token`, { errorCodes: check.errorCodes });
     return refused(400, "The spam check failed. Reload the page and try again.");
   }
+  // Without the key nothing would be saved, so production must not answer that
+  // the form was received. Previews have no key on purpose and carry on.
+  if (config.isProduction && !config.attioApiKey) {
+    console.error(`${log} ATTIO_API_KEY is not set`);
+    return refused(503, "We couldn't send your form. Try again in a minute.");
+  }
   return { kind: "valid", submission };
 }
 

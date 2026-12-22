@@ -74,11 +74,14 @@ export interface PersonFields {
  * email and `attributes`, and a second write adds the `firstValues` that the
  * record it returns has no value for. A person Attio already knows in full
  * gets one call.
+ *
+ * `multiselect_values=add` keeps the person's other email addresses: by default
+ * the upsert replaces the whole list with the one address sent here.
  */
 export async function assertPerson(apiKey: string, fields: PersonFields): Promise<string> {
   const body = await request<{
     data: { id: { record_id: string }; values: Record<string, unknown[] | undefined> };
-  }>(apiKey, "assert person", "PUT", "/v2/objects/people/records?matching_attribute=email_addresses", {
+  }>(apiKey, "assert person", "PUT", "/v2/objects/people/records?matching_attribute=email_addresses&multiselect_values=add", {
     data: {
       values: {
         email_addresses: [{ email_address: fields.email }],

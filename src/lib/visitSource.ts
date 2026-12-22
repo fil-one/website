@@ -5,8 +5,12 @@
  *
  * It describes the first page of the visit, not the page the form is on: a
  * visitor who arrives from a campaign link and then clicks through to a form
- * still counts as that campaign. Kept in sessionStorage, so a new visit (a new
- * tab or a later day) records its own first page.
+ * still counts as that campaign.
+ *
+ * It is held in memory, and kept in sessionStorage only once the visitor accepts
+ * analytics cookies in CookieYes, the same consent HubSpot's tracking waits for
+ * (index.html). Without that consent a full page reload starts over; with it, a
+ * new tab or a later day does.
  */
 
 export interface VisitSource {
@@ -31,9 +35,9 @@ const UTM_PARAMS = {
 } as const;
 
 /**
- * The lengths the forms endpoint accepts (FormSourceSchema in the fil-one
- * repo). A longer value would fail the whole submission, so it is shortened
- * here instead.
+ * The lengths the forms endpoint accepts (FormSourceSchema in
+ * api/_lib/formSubmission.ts). A longer value would fail the whole submission,
+ * so it is shortened here instead.
  */
 const MAX_URL_LENGTH = 2048;
 const MAX_UTM_LENGTH = 200;
@@ -54,21 +58,21 @@ export function describeVisit(url: string, referrer: string): VisitSource {
   return source;
 }
 
+/** The visit's first page, once {@link rememberVisitSource} has run. */
+let firstPage: VisitSource | undefined;
+
 /**
  * Record this page as the visit's first, unless an earlier page already was.
  * Called once per page load from App.
  */
 export function rememberVisitSource(): void {
-  try {
-    if (sessionStorage.getItem(STORAGE_KEY)) return;
-    sessionStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify(describeVisit(window.location.href, document.referrer)),
-    );
-  } catch {
-    // Storage can be blocked (private modes, strict settings); the form then
-    // falls back to the current page in getVisitSource.
-  }
+  if (firstPage) return;
+  const mayStore = hasAnalyticsConsent();
+  firstPage =
+    (mayStore ? readStored() : undefined) ??
+    describeVisit(window.location.href, document.referrer);
+  if (mayStore) store(firstPage);
+  document.addEventListener("cookieyes_consent_update", handleConsentUpdate);
 }
 
 /**
@@ -76,12 +80,55 @@ export function rememberVisitSource(): void {
  * always sends a source, even when storage is unavailable.
  */
 export function getVisitSource(): VisitSource {
+  return firstPage ?? describeVisit(window.location.href, document.referrer);
+}
+
+/** The visitor used the cookie banner: keep the first page, or forget it. */
+function handleConsentUpdate(event: Event): void {
+  // CookieYes dispatches a CustomEvent whose detail lists the accepted categories.
+  const accepted = (event as CustomEvent<{ accepted?: string[] } | null>).detail?.accepted ?? [];
+  if (accepted.includes("analytics")) {
+    if (firstPage) store(firstPage);
+    return;
+  }
+  try {
+    sessionStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Blocked storage holds nothing to remove.
+  }
+}
+
+/**
+ * Whether the visitor has accepted analytics cookies, from the cookie CookieYes
+ * keeps the choice in: "consentid:…,consent:yes,…,analytics:yes,…".
+ */
+function hasAnalyticsConsent(): boolean {
+  const match = /(?:^|;\s*)cookieyes-consent=([^;]*)/.exec(document.cookie);
+  if (!match) return false;
+  try {
+    return decodeURIComponent(match[1]).split(",").includes("analytics:yes");
+  } catch {
+    // Not a value CookieYes wrote.
+    return false;
+  }
+}
+
+function readStored(): VisitSource | undefined {
   try {
     const stored = sessionStorage.getItem(STORAGE_KEY);
-    // Written only by rememberVisitSource above, from describeVisit.
-    if (stored) return JSON.parse(stored) as VisitSource;
+    // Written only by store below, from describeVisit.
+    return stored ? (JSON.parse(stored) as VisitSource) : undefined;
   } catch {
-    // Unreadable or blocked: fall through to the current page.
+    // Unreadable or blocked: this page counts as the first.
+    return undefined;
   }
-  return describeVisit(window.location.href, document.referrer);
+}
+
+function store(source: VisitSource): void {
+  try {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(source));
+  } catch {
+    // Storage can be blocked (private modes, strict settings); the page in
+    // memory still serves this page load.
+  }
 }

@@ -301,13 +301,19 @@ describe("joinEncryptionBetaWaitlist", () => {
     await expect(submit(buildSubmission())).resolves.toStrictEqual(JOINED);
   });
 
-  it("writes nothing to Attio without a key, and still sends the email", async () => {
+  it("answers 503 and sends no email when production has no Attio key", async () => {
     await expect(
       submit(buildSubmission(), buildConfig({ attioApiKey: undefined })),
+    ).resolves.toMatchObject({ status: 503 });
+    expect(sendgrid.sendTemplateEmail).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing to Attio on a preview without a key, and still answers joined", async () => {
+    await expect(
+      submit(buildSubmission(), buildConfig({ isProduction: false, attioApiKey: undefined })),
     ).resolves.toStrictEqual(JOINED);
 
     expect(attio.assertPerson).not.toHaveBeenCalled();
-    expect(sendgrid.sendTemplateEmail).toHaveBeenCalledTimes(1);
   });
 
   it.each([
