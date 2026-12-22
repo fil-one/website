@@ -62,7 +62,7 @@ const BILLING_FAQS: FaqItem[] = [
   {
     question: "What's included in the free trial?",
     answer:
-      "1 TB of storage and 2 TB of egress for 30 days, with no credit card required. Every feature is included, so you can test Object Lock, versioning and your own tooling before you pay anything. Upgrade to a paid plan to keep going after that.",
+      "1 TB of storage and 2 TB of egress for 30 days, with no credit card required. You can test Object Lock, versioning and your own tooling before you pay anything. Share links and invoice history come with a paid plan. Upgrade to a paid plan to keep going after that.",
   },
   {
     question: "How does reserved capacity work?",

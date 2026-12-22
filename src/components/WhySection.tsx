@@ -26,7 +26,7 @@ const REASONS: Reason[] = [
   {
     icon: Key,
     title: "Access you control",
-    description: "Give people, pipelines and AI agents keys scoped to one bucket, with role-based access and bucket policies.",
+    description: "Give pipelines and AI agents keys scoped to one bucket, and give each teammate a role.",
   },
   {
     icon: Certificate,
