@@ -1,5 +1,5 @@
 {
-  "name": "vite_react_shadcn_ts",
+  "name": "fil-one-website",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -13,27 +13,6 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest"
-  },
-  "reactSnap": {
-    "source": "dist",
-    "destination": "dist",
-    "routes": [
-      "/",
-      "/terms",
-      "/privacy",
-      "/contact-sales",
-      "/fr/marseille",
-      "/es/barcelona"
-    ],
-    "puppeteerArgs": [
-      "--no-sandbox",
-      "--disable-setuid-sandbox"
-    ],
-    "inlineCss": false,
-    "minifyHtml": {
-      "collapseWhitespace": false,
-      "removeComments": false
-    }
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
@@ -62,7 +41,6 @@
     "lovable-tagger": "^1.1.13",
     "marked": "^15.0.12",
     "postcss": "^8.5.6",
-    "react-snap": "^1.23.0",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.38.0",
