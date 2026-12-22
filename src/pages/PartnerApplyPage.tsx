@@ -15,10 +15,20 @@ import {
   FormSuccess,
   FormError,
 } from "@/components/FormControls";
-import { TURNSTILE_PENDING_MESSAGE, submitForm } from "@/lib/formsEndpoint";
+import {
+  TURNSTILE_FAILED_MESSAGE,
+  TURNSTILE_PENDING_MESSAGE,
+  submitForm,
+} from "@/lib/formsEndpoint";
 import { FORM_PATHS, buildPartnerApplyRequest, type PartnerType } from "@/lib/formRequests";
 import { getVisitSource } from "@/lib/visitSource";
-import { validateFields, hasErrors, focusFirstInvalid, type FieldErrors } from "@/lib/formValidation";
+import {
+  validateFields,
+  hasErrors,
+  focusFirstInvalid,
+  getInvalidEmailMessage,
+  type FieldErrors,
+} from "@/lib/formValidation";
 
 // Values are the partner types the forms endpoint accepts.
 const PARTNER_TYPES: { value: PartnerType; label: string; sub: string }[] = [
@@ -44,10 +54,11 @@ const PartnerApplyPage = () => {
     companySize: "",
     companyWebsite: "",
     message: "",
-    website: "",
+    extraDetails: "",
     marketingOptIn: false,
   });
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileFailed, setTurnstileFailed] = useState(false);
   const [turnstileReset, setTurnstileReset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -63,6 +74,9 @@ const PartnerApplyPage = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // React clears currentTarget once this handler first awaits.
+    const formElement = e.currentTarget;
+    setError(null);
     const fieldErrors = validateFields<PartnerField>({
       firstname: { value: form.firstname, required: true },
       lastname: { value: form.lastname, required: true },
@@ -72,15 +86,15 @@ const PartnerApplyPage = () => {
     });
     setErrors(fieldErrors);
     if (hasErrors(fieldErrors)) {
-      focusFirstInvalid(e.currentTarget);
+      focusFirstInvalid(formElement);
       return;
     }
     if (!turnstileToken) {
-      setError(TURNSTILE_PENDING_MESSAGE.en);
+      // A failed check already shows its own message, and waiting won't help.
+      if (!turnstileFailed) setError(TURNSTILE_PENDING_MESSAGE.en);
       return;
     }
     setLoading(true);
-    setError(null);
 
     const result = await submitForm(
       FORM_PATHS.partnerApply,
@@ -88,6 +102,12 @@ const PartnerApplyPage = () => {
     );
 
     setLoading(false);
+    if ("invalidField" in result) {
+      // Refused before the spam check, so the token is still unspent.
+      setErrors({ [result.invalidField]: getInvalidEmailMessage() });
+      focusFirstInvalid(formElement);
+      return;
+    }
     if ("error" in result) {
       setError(result.error);
       // A token works once, so a retry needs a new one.
@@ -97,6 +117,8 @@ const PartnerApplyPage = () => {
     setSubmitted(true);
     trackEvent("Form Submit", { form: "partner-apply", page: window.location.pathname });
   };
+
+  const formError = error ?? (turnstileFailed ? TURNSTILE_FAILED_MESSAGE.en : null);
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-white">
@@ -173,17 +195,18 @@ const PartnerApplyPage = () => {
               />
 
               {/* Honeypot: kept off screen and out of the tab order, so only a
-                  bot that fills every input sets it. */}
+                  bot that fills every input sets it. Its name matches nothing a
+                  browser or password manager fills in for a person. */}
               <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
                 <label>
-                  Website
+                  Extra details
                   <input
                     type="text"
-                    name="website"
+                    name="extraDetails"
                     tabIndex={-1}
                     autoComplete="off"
-                    value={form.website}
-                    onChange={set("website")}
+                    value={form.extraDetails}
+                    onChange={set("extraDetails")}
                   />
                 </label>
               </div>
@@ -207,11 +230,15 @@ const PartnerApplyPage = () => {
 
               <TurnstileWidget
                 action={FORM_PATHS.partnerApply}
-                onToken={setTurnstileToken}
+                onToken={(token) => {
+                  setTurnstileToken(token);
+                  if (token) setTurnstileFailed(false);
+                }}
+                onFailure={() => setTurnstileFailed(true)}
                 resetSignal={turnstileReset}
               />
 
-              {error && <FormError>{error}</FormError>}
+              {formError && <FormError>{formError}</FormError>}
 
               <SubmitButton loading={loading}>
                 {loading ? "Submitting…" : "Submit application"}

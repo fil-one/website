@@ -10,7 +10,8 @@ import { verifyTurnstileToken } from "./turnstile.js";
  */
 export const FormSourceSchema = z
   .object({
-    landingPage: z.url().max(2048),
+    // Left out when the page cannot know where the visit started.
+    landingPage: z.url().max(2048).optional(),
     referrer: z.string().max(2048).optional(),
     utmSource: z.string().max(200).optional(),
     utmMedium: z.string().max(200).optional(),
@@ -42,7 +43,7 @@ export function sourceAttributes(source: FormSource): PersonAttributes {
  * The fields every form sends besides its own answers (buildCommonRequest in
  * src/lib/formsEndpoint.ts).
  *
- * `website` is the honeypot: a field the page hides from people, so only a bot
+ * `extraDetails` is the honeypot: a field the page hides from people, so only a bot
  * filling every input sets it. It is accepted, not refused, so the bot sees
  * the same answer a person does; the submission is then dropped.
  */
@@ -53,13 +54,13 @@ export const commonFormFields = {
   // The optional "other communications" checkbox.
   marketingOptIn: z.boolean(),
   turnstileToken: z.string().min(1).max(2048),
-  website: z.string().max(2048).optional(),
+  extraDetails: z.string().max(2048).optional(),
   source: FormSourceSchema,
 };
 
 interface CommonSubmission {
   turnstileToken: string;
-  website?: string | undefined;
+  extraDetails?: string | undefined;
 }
 
 export type CheckedSubmission<S> =
@@ -100,7 +101,7 @@ export async function checkSubmission<S extends CommonSubmission>(params: {
   }
   const submission = parsed.data;
 
-  if (submission.website) {
+  if (submission.extraDetails) {
     console.warn(`${log} Honeypot filled, submission dropped`);
     return { kind: "bot" };
   }

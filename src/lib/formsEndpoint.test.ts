@@ -6,7 +6,7 @@ const ANY_SOURCE = { landingPage: "https://www.filone.com/any-page" };
 describe("buildCommonRequest", () => {
   it("sends consent, the opt-in, the token and the visit source", () => {
     expect(
-      buildCommonRequest({ website: "", marketingOptIn: true }, "any-token", ANY_SOURCE),
+      buildCommonRequest({ extraDetails: "", marketingOptIn: true }, "any-token", ANY_SOURCE),
     ).toStrictEqual({
       consent: true,
       marketingOptIn: true,
@@ -18,11 +18,11 @@ describe("buildCommonRequest", () => {
   it("passes a filled honeypot through, so the endpoint can drop the submission", () => {
     expect(
       buildCommonRequest(
-        { website: "https://any.example", marketingOptIn: false },
+        { extraDetails: "any text", marketingOptIn: false },
         "any-token",
         ANY_SOURCE,
       ),
-    ).toMatchObject({ website: "https://any.example" });
+    ).toMatchObject({ extraDetails: "any text" });
   });
 });
 
@@ -64,6 +64,18 @@ describe("submitForm", () => {
     expect(JSON.parse(init!.body as string)).toStrictEqual(body);
   });
 
+  it.each(["en", "es"] as const)(
+    "names the email field when the endpoint refused the address (%s)",
+    async (lang) => {
+      answer(400, { message: "Invalid request body.", issues: [{ path: ["email"] }] });
+
+      await expect(submitForm("any-form", body, lang)).resolves.toStrictEqual({
+        ok: false,
+        invalidField: "email",
+      });
+    },
+  );
+
   describe("in English", () => {
     it.each([
       [400, "The spam check failed. Reload the page and try again."],
@@ -79,7 +91,7 @@ describe("submitForm", () => {
     });
 
     it("shows a generic message when the endpoint refused the body itself", async () => {
-      answer(400, { message: "Invalid request body.", issues: [{ path: ["email"] }] });
+      answer(400, { message: "Invalid request body.", issues: [{ path: ["source"] }] });
 
       await expect(submitForm("any-form", body, "en")).resolves.toStrictEqual({
         ok: false,

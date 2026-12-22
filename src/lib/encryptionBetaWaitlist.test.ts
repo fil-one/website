@@ -14,7 +14,7 @@ function buildFields(overrides: Partial<WaitlistFields> = {}): WaitlistFields {
     name: "any-name",
     email: "any@example.com",
     company: "",
-    website: "",
+    extraDetails: "",
     marketingOptIn: false,
     ...overrides,
   };
@@ -46,7 +46,7 @@ describe("buildWaitlistRequest", () => {
 
   it.each([
     ["company", { company: "   " }],
-    ["website", { website: "" }],
+    ["extraDetails", { extraDetails: "" }],
   ])("leaves out %s when it is empty", (key, overrides) => {
     expect(buildWaitlistRequest(buildFields(overrides), "any-token", ANY_SOURCE)).not.toHaveProperty(
       key,
@@ -55,8 +55,8 @@ describe("buildWaitlistRequest", () => {
 
   it("passes a filled honeypot through, so the endpoint can drop the submission", () => {
     expect(
-      buildWaitlistRequest(buildFields({ website: "https://any.example" }), "any-token", ANY_SOURCE),
-    ).toMatchObject({ website: "https://any.example" });
+      buildWaitlistRequest(buildFields({ extraDetails: "any text" }), "any-token", ANY_SOURCE),
+    ).toMatchObject({ extraDetails: "any text" });
   });
 });
 
@@ -100,11 +100,20 @@ describe("submitWaitlist", () => {
 
   it("shows a generic message when the endpoint refused the body itself", async () => {
     // The parser's issues mean the page sent something malformed; its message is for developers.
-    answer(400, { message: "Invalid request body.", issues: [{ path: ["email"] }] });
+    answer(400, { message: "Invalid request body.", issues: [{ path: ["source"] }] });
 
     await expect(submitWaitlist(request)).resolves.toStrictEqual({
       ok: false,
       error: "Something went wrong. Try again in a minute.",
+    });
+  });
+
+  it("names the email field when the endpoint refused the address", async () => {
+    answer(400, { message: "Invalid request body.", issues: [{ path: ["email"] }] });
+
+    await expect(submitWaitlist(request)).resolves.toStrictEqual({
+      ok: false,
+      invalidField: "email",
     });
   });
 

@@ -4,7 +4,7 @@ import {
   FORM_MARKETING_OPT_IN_TEXT,
   FORM_PATHS,
 } from "../../src/lib/formContract.js";
-import { addListEntry, addPersonNote, assertPerson, hasListEntry } from "./attio.js";
+import { addListEntry, addPersonNote, assertPerson, hasListEntry, splitName } from "./attio.js";
 import type { FormsConfig } from "./config.js";
 import {
   checkSubmission,
@@ -40,8 +40,8 @@ type WaitlistSubmission = z.output<typeof WaitlistRequestSchema>;
  * (checkSubmission).
  *
  * Every accepted request gets the same answer, whether the address is new, was
- * already on the list, or filled the honeypot, so the endpoint cannot be used
- * to find out who signed up. Only a first signup sends the email, so each
+ * already on the list, or filled the honeypot, so the answer does not say who
+ * signed up. Only a first signup sends the email, so each
  * address receives it once however often the form is posted.
  */
 export async function joinEncryptionBetaWaitlist(
@@ -80,7 +80,8 @@ export async function joinEncryptionBetaWaitlist(
 
 /**
  * Write the signup to Attio. Returns whether the person was new to the
- * waitlist; a repeat updates their details and adds nothing else.
+ * waitlist. A repeat updates the consent and opt-in times, fills in what Attio
+ * did not know, and gets a note only when it ticks the communications box.
  */
 async function recordSignup(
   submission: WaitlistSubmission,
@@ -105,10 +106,12 @@ async function recordSignup(
     firstValues: { name: submission.name, attributes: sourceAttributes(source) },
   });
 
-  if (await hasListEntry(apiKey, WAITLIST_ATTIO_LIST, personId)) {
+  const isFirstSignup = !(await hasListEntry(apiKey, WAITLIST_ATTIO_LIST, personId));
+  if (isFirstSignup) {
+    await addListEntry(apiKey, WAITLIST_ATTIO_LIST, personId);
+  } else if (!submission.marketingOptIn) {
     return false;
   }
-  await addListEntry(apiKey, WAITLIST_ATTIO_LIST, personId);
 
   // The person is on the list now. A failed note must not fail the request:
   // the visitor would retry, find themselves on the list, and get no email.
@@ -116,10 +119,12 @@ async function recordSignup(
     await addPersonNote(
       apiKey,
       personId,
-      "Joined the client-side encryption beta waitlist",
+      isFirstSignup
+        ? "Joined the client-side encryption beta waitlist"
+        : "Opted in to communications on the client-side encryption beta waitlist",
       [
         ...(submission.company ? [`Company: ${submission.company}`] : []),
-        `Signed up from: ${source.landingPage}`,
+        ...(source.landingPage ? [`Signed up from: ${source.landingPage}`] : []),
         `Consent given ${now.toISOString()}: "${FORM_CONSENT_TEXT}"`,
         ...(submission.marketingOptIn
           ? [`Opted in ${now.toISOString()}: "${FORM_MARKETING_OPT_IN_TEXT}"`]
@@ -132,7 +137,24 @@ async function recordSignup(
       error: err,
     });
   }
-  return true;
+  return isFirstSignup;
+}
+
+/** Longer than nearly every first name, and too short to carry a message. */
+const MAX_GREETING_NAME_LENGTH = 40;
+
+/**
+ * The first name to greet the person by, or an empty string when what they typed
+ * could be more than a name. Nobody has confirmed the address yet, so the email
+ * may reach a stranger: mail apps turn text such as "evil.example/x" into a link.
+ */
+export function getGreetingName(name: string): string {
+  const { firstName } = splitName(name);
+  const isUnsafe =
+    /[\r\n\u2028\u2029]/.test(name) ||
+    /[/:.@]/.test(firstName) ||
+    firstName.length > MAX_GREETING_NAME_LENGTH;
+  return isUnsafe ? "" : firstName;
 }
 
 async function sendConfirmation(submission: WaitlistSubmission, config: FormsConfig) {
@@ -144,7 +166,7 @@ async function sendConfirmation(submission: WaitlistSubmission, config: FormsCon
     apiKey: config.sendGridApiKey,
     templateId: config.sendGridTemplateIds.encryptionBetaWaitlist,
     to: submission.email,
-    data: { name: submission.name },
+    data: { name: getGreetingName(submission.name) },
   });
 }
 
@@ -158,7 +180,6 @@ async function addToMarketingList(submission: WaitlistSubmission, config: FormsC
     apiKey: config.sendGridApiKey,
     listId: config.sendGridMarketingListId,
     email: submission.email,
-    name: submission.name,
   });
 }
 

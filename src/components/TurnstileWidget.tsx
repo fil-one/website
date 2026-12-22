@@ -45,13 +45,13 @@ function loadTurnstile(): Promise<TurnstileApi> {
     const script = document.createElement("script");
     script.src = SCRIPT_SRC;
     script.async = true;
-    script.onload = () =>
-      window.turnstile ? resolve(window.turnstile) : reject(new Error("Turnstile did not load"));
-    script.onerror = () => {
+    const fail = () => {
       // Let a later mount try again, e.g. after the visitor's connection returns.
       scriptPromise = undefined;
       reject(new Error("Turnstile did not load"));
     };
+    script.onload = () => (window.turnstile ? resolve(window.turnstile) : fail());
+    script.onerror = fail;
     document.head.appendChild(script);
   });
   return scriptPromise;
@@ -60,20 +60,28 @@ function loadTurnstile(): Promise<TurnstileApi> {
 export const TurnstileWidget = ({
   action,
   onToken,
+  onFailure,
   resetSignal,
 }: {
   /** Ties the token to one form; the endpoint refuses a token from another. */
   action: string;
-  /** Called with a fresh token, and with null when it expires or fails. */
+  /** Called with a fresh token, and with null when it expires or is spent. */
   onToken: (token: string | null) => void;
+  /**
+   * Called when the check cannot load or run, so the form can say so instead of
+   * asking the visitor to wait. Cloudflare may still recover and call onToken.
+   */
+  onFailure: () => void;
   /** Change it to get a new token, e.g. after a submission spent the last one. */
   resetSignal: number;
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
-  // The latest callback, so a parent re-render does not re-create the widget.
+  // The latest callbacks, so a parent re-render does not re-create the widget.
   const onTokenRef = useRef(onToken);
   onTokenRef.current = onToken;
+  const onFailureRef = useRef(onFailure);
+  onFailureRef.current = onFailure;
 
   useEffect(() => {
     let cancelled = false;
@@ -87,10 +95,15 @@ export const TurnstileWidget = ({
           theme: "light",
           callback: (token: string) => onTokenRef.current(token),
           "expired-callback": () => onTokenRef.current(null),
-          "error-callback": () => onTokenRef.current(null),
+          "error-callback": () => {
+            onTokenRef.current(null);
+            onFailureRef.current();
+          },
         });
       })
-      .catch(() => onTokenRef.current(null));
+      .catch(() => {
+        if (!cancelled) onFailureRef.current();
+      });
     return () => {
       cancelled = true;
       if (widgetIdRef.current) window.turnstile?.remove(widgetIdRef.current);

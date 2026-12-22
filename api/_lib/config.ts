@@ -1,7 +1,9 @@
 /**
  * The settings the form functions read from Vercel's environment variables.
- * Every key is set in the Vercel project for the Production environment only,
- * so a preview deploy writes no test people to Attio and sends no email.
+ * Every key is set for the Production environment only, so a preview deploy
+ * writes no test people to Attio and sends no email. readFormsConfig holds to
+ * that even when a key is set for previews by mistake: while the Turnstile
+ * testing secret is in use, it leaves the Attio and SendGrid settings out.
  */
 
 /**
@@ -32,10 +34,28 @@ export interface FormsConfig {
 
 export function readFormsConfig(env: NodeJS.ProcessEnv = process.env): FormsConfig {
   const isProduction = env.VERCEL_ENV === "production";
+  const turnstileSecretKey =
+    present(env.TURNSTILE_SECRET_KEY) ?? (isProduction ? undefined : TURNSTILE_TESTING_SECRET);
+  // The testing secret passes every token, and preview URLs are public: with
+  // these settings anyone could write to Attio and send email unchecked.
+  if (turnstileSecretKey === TURNSTILE_TESTING_SECRET) {
+    return {
+      isProduction,
+      turnstileSecretKey,
+      attioApiKey: undefined,
+      sendGridApiKey: undefined,
+      sendGridMarketingListId: undefined,
+      sendGridTemplateIds: {
+        encryptionBetaWaitlist: undefined,
+        trustRequest: undefined,
+        partnerApply: undefined,
+        hostApply: undefined,
+      },
+    };
+  }
   return {
     isProduction,
-    turnstileSecretKey:
-      present(env.TURNSTILE_SECRET_KEY) ?? (isProduction ? undefined : TURNSTILE_TESTING_SECRET),
+    turnstileSecretKey,
     attioApiKey: present(env.ATTIO_API_KEY),
     sendGridApiKey: present(env.SENDGRID_API_KEY),
     sendGridMarketingListId: present(env.SENDGRID_MARKETING_LIST_ID),

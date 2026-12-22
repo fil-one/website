@@ -9,12 +9,16 @@
  *
  * It is held in memory, and kept in sessionStorage only once the visitor accepts
  * analytics cookies in CookieYes, the same consent HubSpot's tracking waits for
- * (index.html). Without that consent a full page reload starts over; with it, a
- * new tab or a later day does.
+ * (index.html). Links between the site's pages load a new page, so without that
+ * consent the first page is forgotten at the first click. The page after it can
+ * tell from its referrer, and reports no landing page or referrer: Attio keeps
+ * the first value it gets, so a wrong one would stay. With consent, a new tab or
+ * a later day starts over.
  */
 
 export interface VisitSource {
-  landingPage: string;
+  /** Left out when this page was reached from another page of the site. */
+  landingPage?: string;
   referrer?: string;
   utmSource?: string;
   utmMedium?: string;
@@ -45,17 +49,28 @@ const MAX_UTM_LENGTH = 200;
 /** Describe a page view from its URL and the referrer the browser reports. */
 export function describeVisit(url: string, referrer: string): VisitSource {
   const parsed = new URL(url);
-  // Past the limit the query string goes, since cutting a URL mid-parameter
-  // records nothing useful; the UTM tags are still read from it below.
-  const source: VisitSource = {
-    landingPage: url.length <= MAX_URL_LENGTH ? url : `${parsed.origin}${parsed.pathname}`,
-  };
-  if (referrer) source.referrer = referrer.slice(0, MAX_URL_LENGTH);
+  const source: VisitSource = {};
+  if (!isSameOrigin(referrer, parsed.origin)) {
+    // Past the limit the query string goes, since cutting a URL mid-parameter
+    // records nothing useful; the UTM tags are still read from it below.
+    source.landingPage =
+      url.length <= MAX_URL_LENGTH ? url : `${parsed.origin}${parsed.pathname}`;
+    if (referrer) source.referrer = referrer.slice(0, MAX_URL_LENGTH);
+  }
   for (const [param, field] of Object.entries(UTM_PARAMS)) {
     const value = parsed.searchParams.get(param);
     if (value) source[field] = value.slice(0, MAX_UTM_LENGTH);
   }
   return source;
+}
+
+function isSameOrigin(referrer: string, origin: string): boolean {
+  try {
+    return new URL(referrer).origin === origin;
+  } catch {
+    // No referrer, or not a URL.
+    return false;
+  }
 }
 
 /** The visit's first page, once {@link rememberVisitSource} has run. */
@@ -125,6 +140,8 @@ function readStored(): VisitSource | undefined {
 }
 
 function store(source: VisitSource): void {
+  // Not the first page: storing it would hide a campaign link followed later.
+  if (!source.landingPage) return;
   try {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(source));
   } catch {

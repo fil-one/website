@@ -38,6 +38,34 @@ describe("readFormsConfig", () => {
     });
   });
 
+  it("leaves out the Attio and SendGrid settings while the testing secret is in use", () => {
+    expect(
+      readFormsConfig({
+        VERCEL_ENV: "preview",
+        // Set for previews by mistake.
+        ATTIO_API_KEY: "any-attio-key",
+        SENDGRID_API_KEY: "any-sendgrid-key",
+        SENDGRID_MARKETING_LIST_ID: "any-list",
+        SENDGRID_WAITLIST_TEMPLATE_ID: "any-waitlist-template",
+        SENDGRID_TRUST_REQUEST_TEMPLATE_ID: "any-trust-template",
+        SENDGRID_PARTNER_APPLY_TEMPLATE_ID: "any-partner-template",
+        SENDGRID_HOST_APPLY_TEMPLATE_ID: "any-host-template",
+      }),
+    ).toStrictEqual({
+      isProduction: false,
+      turnstileSecretKey: TURNSTILE_TESTING_SECRET,
+      attioApiKey: undefined,
+      sendGridApiKey: undefined,
+      sendGridMarketingListId: undefined,
+      sendGridTemplateIds: {
+        encryptionBetaWaitlist: undefined,
+        trustRequest: undefined,
+        partnerApply: undefined,
+        hostApply: undefined,
+      },
+    });
+  });
+
   it("leaves production without a Turnstile secret when the variable is missing", () => {
     expect(readFormsConfig({ VERCEL_ENV: "production" })).toMatchObject({
       isProduction: true,

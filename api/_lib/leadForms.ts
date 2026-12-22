@@ -134,7 +134,7 @@ interface LeadSubmission {
   lastName: string;
   marketingOptIn: boolean;
   turnstileToken: string;
-  website?: string | undefined;
+  extraDetails?: string | undefined;
   source: FormSource;
   jobTitle?: string | undefined;
 }
@@ -369,7 +369,9 @@ async function recordSubmission<S extends LeadSubmission>(
       form.noteTitle,
       [
         ...record.noteLines,
-        `Sent from: ${submission.source.landingPage}`,
+        ...(submission.source.landingPage
+          ? [`First page of the visit: ${submission.source.landingPage}`]
+          : []),
         `Consent given ${now.toISOString()}: "${FORM_CONSENT_TEXT}"`,
         ...(submission.marketingOptIn
           ? [`Opted in ${now.toISOString()}: "${FORM_MARKETING_OPT_IN_TEXT}"`]
@@ -413,7 +415,6 @@ async function addToMarketingList(submission: LeadSubmission, config: FormsConfi
     apiKey: config.sendGridApiKey,
     listId: config.sendGridMarketingListId,
     email: submission.email,
-    name: fullName(submission),
   });
 }
 

@@ -15,6 +15,12 @@ describe("describeVisit", () => {
     });
   });
 
+  it("reports no landing page or referrer when the visitor came from another page of the site", () => {
+    expect(
+      describeVisit("https://www.filone.com/any-form", "https://www.filone.com/any-page"),
+    ).toStrictEqual({});
+  });
+
   it("reads every UTM tag from the query string", () => {
     const url =
       "https://www.filone.com/?utm_source=a-source&utm_medium=a-medium&utm_campaign=a-campaign&utm_term=a-term&utm_content=a-content";
@@ -136,6 +142,14 @@ describe("rememberVisitSource and getVisitSource", () => {
     acceptAnalytics();
     await load(CAMPAIGN_PAGE);
     updateConsent(["necessary"]);
+
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("stores nothing when the first page is already gone, so a later campaign link still counts", async () => {
+    acceptAnalytics();
+    vi.spyOn(document, "referrer", "get").mockReturnValue("https://www.filone.com/any-page");
+    await load(FORM_PAGE);
 
     expect(sessionStorage).toHaveLength(0);
   });

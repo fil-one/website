@@ -32,7 +32,7 @@ export interface WaitlistFields {
   email: string;
   company: string;
   /** The honeypot: hidden from people, so only a bot fills it. */
-  website: string;
+  extraDetails: string;
   /** The optional "other communications" checkbox. */
   marketingOptIn: boolean;
 }
@@ -72,7 +72,7 @@ const WAITLIST_FAILURE_COPY = {
 
 /**
  * Post a signup. Never throws: every failure comes back as a message to show
- * under the form (see submitForm).
+ * under the form, or as the field the endpoint refused (see submitForm).
  */
 export function submitWaitlist(request: WaitlistRequest): Promise<WaitlistResult> {
   return submitForm(WAITLIST_PATH, request, "en", WAITLIST_FAILURE_COPY);

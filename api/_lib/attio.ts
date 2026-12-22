@@ -206,7 +206,7 @@ export async function addPersonNote(
 }
 
 /**
- * Attio, like SendGrid, stores first and last names apart. A single word is a
+ * Attio stores first and last names apart. A single word is a
  * first name; otherwise the first word is the first name and the rest the last
  * name, which suits most names and leaves the full name, written alongside,
  * intact for the rest.

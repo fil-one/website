@@ -16,10 +16,20 @@ import {
   FormSuccess,
   FormError,
 } from "@/components/FormControls";
-import { TURNSTILE_PENDING_MESSAGE, submitForm } from "@/lib/formsEndpoint";
+import {
+  TURNSTILE_FAILED_MESSAGE,
+  TURNSTILE_PENDING_MESSAGE,
+  submitForm,
+} from "@/lib/formsEndpoint";
 import { FORM_PATHS, buildSupportRequest, type SupportCategory } from "@/lib/formRequests";
 import { getVisitSource } from "@/lib/visitSource";
-import { validateFields, hasErrors, focusFirstInvalid, type FieldErrors } from "@/lib/formValidation";
+import {
+  validateFields,
+  hasErrors,
+  focusFirstInvalid,
+  getInvalidEmailMessage,
+  type FieldErrors,
+} from "@/lib/formValidation";
 import { S3_ENDPOINT_HOST } from "@/lib/s3-endpoint";
 
 const CATEGORY_OPTIONS: { label: string; value: SupportCategory }[] = [
@@ -64,9 +74,10 @@ const SupportBcnES = () => {
     company: "",
     content: "",
     categories: [] as string[],
-    website: "",
+    extraDetails: "",
   });
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileFailed, setTurnstileFailed] = useState(false);
   const [turnstileReset, setTurnstileReset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -92,7 +103,10 @@ const SupportBcnES = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const fieldErrors = validateFields<Exclude<keyof typeof form, "website">>(
+    // React clears currentTarget once this handler first awaits.
+    const formElement = e.currentTarget;
+    setError(null);
+    const fieldErrors = validateFields<Exclude<keyof typeof form, "extraDetails">>(
       {
         firstname: { value: form.firstname, required: true },
         lastname: { value: form.lastname },
@@ -105,15 +119,15 @@ const SupportBcnES = () => {
     );
     setErrors(fieldErrors);
     if (hasErrors(fieldErrors)) {
-      focusFirstInvalid(e.currentTarget);
+      focusFirstInvalid(formElement);
       return;
     }
     if (!turnstileToken) {
-      setError(TURNSTILE_PENDING_MESSAGE.es);
+      // A failed check already shows its own message, and waiting won't help.
+      if (!turnstileFailed) setError(TURNSTILE_PENDING_MESSAGE.es);
       return;
     }
     setLoading(true);
-    setError(null);
 
     const result = await submitForm(
       FORM_PATHS.support,
@@ -123,6 +137,12 @@ const SupportBcnES = () => {
     );
 
     setLoading(false);
+    if ("invalidField" in result) {
+      // Refused before the spam check, so the token is still unspent.
+      setErrors({ [result.invalidField]: getInvalidEmailMessage("es") });
+      focusFirstInvalid(formElement);
+      return;
+    }
     if ("error" in result) {
       setError(result.error);
       // A token works once, so a retry needs a new one.
@@ -132,6 +152,8 @@ const SupportBcnES = () => {
     setSubmitted(true);
     trackEvent("Form Submit", { form: "support", page: window.location.pathname });
   };
+
+  const formError = error ?? (turnstileFailed ? TURNSTILE_FAILED_MESSAGE.es : null);
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-white">
@@ -221,17 +243,18 @@ const SupportBcnES = () => {
               />
 
               {/* Honeypot: kept off screen and out of the tab order, so only a
-                  bot that fills every input sets it. */}
+                  bot that fills every input sets it. Its name matches nothing a
+                  browser or password manager fills in for a person. */}
               <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
                 <label>
-                  Website
+                  Extra details
                   <input
                     type="text"
-                    name="website"
+                    name="extraDetails"
                     tabIndex={-1}
                     autoComplete="off"
-                    value={form.website}
-                    onChange={set("website")}
+                    value={form.extraDetails}
+                    onChange={set("extraDetails")}
                   />
                 </label>
               </div>
@@ -256,7 +279,11 @@ const SupportBcnES = () => {
               {/* Enviar */}
               <TurnstileWidget
                 action={FORM_PATHS.support}
-                onToken={setTurnstileToken}
+                onToken={(token) => {
+                  setTurnstileToken(token);
+                  if (token) setTurnstileFailed(false);
+                }}
+                onFailure={() => setTurnstileFailed(true)}
                 resetSignal={turnstileReset}
               />
 
@@ -264,7 +291,7 @@ const SupportBcnES = () => {
                 <SubmitButton loading={loading}>
                   {loading ? "Enviando…" : "Enviar"}
                 </SubmitButton>
-                {error && <FormError>{error}</FormError>}
+                {formError && <FormError>{formError}</FormError>}
               </div>
 
             </form>

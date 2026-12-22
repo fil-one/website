@@ -14,10 +14,20 @@ import {
   FormSuccess,
   FormError,
 } from "@/components/FormControls";
-import { TURNSTILE_PENDING_MESSAGE, submitForm } from "@/lib/formsEndpoint";
+import {
+  TURNSTILE_FAILED_MESSAGE,
+  TURNSTILE_PENDING_MESSAGE,
+  submitForm,
+} from "@/lib/formsEndpoint";
 import { FORM_PATHS, buildContactSalesRequest, type DataToStore } from "@/lib/formRequests";
 import { getVisitSource } from "@/lib/visitSource";
-import { validateFields, hasErrors, focusFirstInvalid, type FieldErrors } from "@/lib/formValidation";
+import {
+  validateFields,
+  hasErrors,
+  focusFirstInvalid,
+  getInvalidEmailMessage,
+  type FieldErrors,
+} from "@/lib/formValidation";
 
 /** Partners have their own application; point them there before the sales form. */
 const PARTNER_APPLY_HREF = "/partners/apply";
@@ -43,17 +53,18 @@ const ContactSales = () => {
     company: "",
     email: "",
     dataStorage: "",
-    website: "",
+    extraDetails: "",
     marketingOptIn: false,
   });
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileFailed, setTurnstileFailed] = useState(false);
   const [turnstileReset, setTurnstileReset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<FieldErrors<ContactField>>({});
 
-  const set = (key: ContactField | "website") => (
+  const set = (key: ContactField | "extraDetails") => (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -62,6 +73,9 @@ const ContactSales = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // React clears currentTarget once this handler first awaits.
+    const formElement = e.currentTarget;
+    setError(null);
     const fieldErrors = validateFields<ContactField>({
       firstname: { value: form.firstname, required: true },
       lastname: { value: form.lastname, required: true },
@@ -71,15 +85,15 @@ const ContactSales = () => {
     });
     setErrors(fieldErrors);
     if (hasErrors(fieldErrors)) {
-      focusFirstInvalid(e.currentTarget);
+      focusFirstInvalid(formElement);
       return;
     }
     if (!turnstileToken) {
-      setError(TURNSTILE_PENDING_MESSAGE.en);
+      // A failed check already shows its own message, and waiting won't help.
+      if (!turnstileFailed) setError(TURNSTILE_PENDING_MESSAGE.en);
       return;
     }
     setLoading(true);
-    setError(null);
 
     const result = await submitForm(
       FORM_PATHS.contactSales,
@@ -88,6 +102,12 @@ const ContactSales = () => {
     );
 
     setLoading(false);
+    if ("invalidField" in result) {
+      // Refused before the spam check, so the token is still unspent.
+      setErrors({ [result.invalidField]: getInvalidEmailMessage() });
+      focusFirstInvalid(formElement);
+      return;
+    }
     if ("error" in result) {
       setError(result.error);
       // A token works once, so a retry needs a new one.
@@ -97,6 +117,8 @@ const ContactSales = () => {
     setSubmitted(true);
     trackEvent("Form Submit", { form: "contact-sales", page: window.location.pathname });
   };
+
+  const formError = error ?? (turnstileFailed ? TURNSTILE_FAILED_MESSAGE.en : null);
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-white">
@@ -190,17 +212,18 @@ const ContactSales = () => {
               />
 
               {/* Honeypot: kept off screen and out of the tab order, so only a
-                  bot that fills every input sets it. */}
+                  bot that fills every input sets it. Its name matches nothing a
+                  browser or password manager fills in for a person. */}
               <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
                 <label>
-                  Website
+                  Extra details
                   <input
                     type="text"
-                    name="website"
+                    name="extraDetails"
                     tabIndex={-1}
                     autoComplete="off"
-                    value={form.website}
-                    onChange={set("website")}
+                    value={form.extraDetails}
+                    onChange={set("extraDetails")}
                   />
                 </label>
               </div>
@@ -227,7 +250,11 @@ const ContactSales = () => {
 
               <TurnstileWidget
                 action={FORM_PATHS.contactSales}
-                onToken={setTurnstileToken}
+                onToken={(token) => {
+                  setTurnstileToken(token);
+                  if (token) setTurnstileFailed(false);
+                }}
+                onFailure={() => setTurnstileFailed(true)}
                 resetSignal={turnstileReset}
               />
 
@@ -236,7 +263,7 @@ const ContactSales = () => {
                 <SubmitButton loading={loading}>
                   {loading ? "Submitting…" : "Submit"}
                 </SubmitButton>
-                {error && <FormError>{error}</FormError>}
+                {formError && <FormError>{formError}</FormError>}
               </div>
 
             </form>

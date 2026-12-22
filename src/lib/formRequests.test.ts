@@ -25,7 +25,7 @@ const NAME_FIELDS = {
   firstname: "  Ada ",
   lastname: " Lovelace  ",
   email: " ada@example.com ",
-  website: "",
+  extraDetails: "",
   marketingOptIn: true,
 };
 
@@ -50,8 +50,8 @@ describe("buildContactSalesRequest", () => {
 
   it("passes a filled honeypot through", () => {
     expect(
-      buildContactSalesRequest({ ...fields, website: "x" }, "en", "any-token", ANY_SOURCE),
-    ).toMatchObject({ website: "x" });
+      buildContactSalesRequest({ ...fields, extraDetails: "x" }, "en", "any-token", ANY_SOURCE),
+    ).toMatchObject({ extraDetails: "x" });
   });
 });
 
@@ -88,7 +88,7 @@ describe("buildPartnerApplyRequest", () => {
   it("keeps the company's own website apart from the honeypot", () => {
     const request = buildPartnerApplyRequest(fields, "any-token", ANY_SOURCE);
     expect(request.companyWebsite).toBe("https://acme.example");
-    expect(request).not.toHaveProperty("website");
+    expect(request).not.toHaveProperty("extraDetails");
   });
 });
 

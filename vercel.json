@@ -235,7 +235,7 @@
   ],
   "functions": {
     "api/forms/*.ts": {
-      "maxDuration": 30
+      "maxDuration": 45
     }
   }
 }

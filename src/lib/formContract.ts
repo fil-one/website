@@ -18,8 +18,9 @@ export const FORM_PATHS = {
 } as const;
 
 /**
- * The privacy sentences under the forms. The endpoints store them with each
- * submission in Attio, so the record says what the person agreed to.
+ * The privacy sentences under the forms. The endpoints store the consent text
+ * with a submission in Attio, and the opt-in text whenever the box is ticked,
+ * so the record says what the person agreed to.
  */
 export const FORM_CONSENT_TEXT =
   "By clicking submit, you consent to allow Fil One to store and process the information submitted.";

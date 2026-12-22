@@ -65,12 +65,11 @@ describe("sendTemplateEmail with a sender name and a reply-to address", () => {
 });
 
 describe("addMarketingContact", () => {
-  it("adds the person to the list with their name split in two", async () => {
+  it("adds the person to the list by address alone, so an existing contact keeps their name", async () => {
     await addMarketingContact({
       apiKey: "any-key",
       listId: "any-list",
       email: "any@example.com",
-      name: "Ada Lovelace",
     });
 
     expect(sentRequest()).toStrictEqual({
@@ -78,7 +77,7 @@ describe("addMarketingContact", () => {
       method: "PUT",
       body: {
         list_ids: ["any-list"],
-        contacts: [{ email: "any@example.com", first_name: "Ada", last_name: "Lovelace" }],
+        contacts: [{ email: "any@example.com" }],
       },
     });
   });
@@ -87,7 +86,7 @@ describe("addMarketingContact", () => {
     mockFetch.mockResolvedValue(new Response("any reason", { status: 403 }));
 
     await expect(
-      addMarketingContact({ apiKey: "any-key", listId: "any-list", email: "a@example.com", name: "a" }),
+      addMarketingContact({ apiKey: "any-key", listId: "any-list", email: "a@example.com" }),
     ).resolves.toStrictEqual({ ok: false, reason: "rejected", status: 403 });
   });
 
@@ -95,7 +94,7 @@ describe("addMarketingContact", () => {
     mockFetch.mockRejectedValue(new Error("any network error"));
 
     await expect(
-      addMarketingContact({ apiKey: "any-key", listId: "any-list", email: "a@example.com", name: "a" }),
+      addMarketingContact({ apiKey: "any-key", listId: "any-list", email: "a@example.com" }),
     ).resolves.toStrictEqual({ ok: false, reason: "request_failed" });
   });
 });

@@ -29,6 +29,9 @@ const MESSAGES: Record<FormLang, { required: string; email: string }> = {
   },
 };
 
+/** The message for an email address the form's endpoint refused after this check passed it. */
+export const getInvalidEmailMessage = (lang: FormLang = "en") => MESSAGES[lang].email;
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const isValidEmail = (value: string) => EMAIL_RE.test(value.trim());

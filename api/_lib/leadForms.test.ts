@@ -226,9 +226,20 @@ describe("submitLeadForm", () => {
         "Company: any-company",
         "Documents requested: Data processing agreement (DPA), Business Associate Agreement (BAA)",
         "Note: any-note",
-        "Sent from: https://filone.com/any-page",
+        "First page of the visit: https://filone.com/any-page",
         'Consent given 2026-12-09T12:00:00.000Z: "By clicking submit, you consent to allow Fil One to store and process the information submitted."',
       ].join("\n\n"),
+    );
+  });
+
+  it("leaves the visit's first page out of the note when it is unknown", async () => {
+    await submit("trust-request", bodyFor("trust-request", { source: {} }));
+
+    expect(attio.addPersonNote).toHaveBeenCalledWith(
+      "any-attio-key",
+      "any-record",
+      expect.any(String),
+      expect.not.stringContaining("First page of the visit"),
     );
   });
 
@@ -297,14 +308,13 @@ describe("submitLeadForm", () => {
     expect(sendgrid.sendTemplateEmail).not.toHaveBeenCalled();
   });
 
-  it("adds a visitor who opted in to the marketing list under their full name", async () => {
+  it("adds a visitor who opted in to the marketing list", async () => {
     await submit("support", bodyFor("support", { marketingOptIn: true }));
 
     expect(sendgrid.addMarketingContact).toHaveBeenCalledWith({
       apiKey: "any-sendgrid-key",
       listId: "any-list",
       email: "any@example.com",
-      name: "Ada Lovelace",
     });
   });
 
@@ -316,7 +326,7 @@ describe("submitLeadForm", () => {
 
   it("answers a filled honeypot as received and writes nothing", async () => {
     await expect(
-      submit("trust-request", bodyFor("trust-request", { website: "https://any.example" })),
+      submit("trust-request", bodyFor("trust-request", { extraDetails: "any text" })),
     ).resolves.toStrictEqual(RECEIVED);
 
     expect(verifyTurnstileToken).not.toHaveBeenCalled();

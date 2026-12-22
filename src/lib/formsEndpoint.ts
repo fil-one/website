@@ -20,14 +20,14 @@ export interface CommonFormRequest {
   marketingOptIn: boolean;
   turnstileToken: string;
   /** The honeypot, sent only when a bot filled it, so the endpoint can drop it. */
-  website?: string;
+  extraDetails?: string;
   source: VisitSource;
 }
 
 /** The page state the common keys come from. */
 export interface CommonFormFields {
   /** The honeypot: hidden from people, so only a bot fills it. */
-  website: string;
+  extraDetails: string;
   marketingOptIn: boolean;
 }
 
@@ -40,7 +40,7 @@ export function buildCommonRequest(
     consent: true,
     marketingOptIn: fields.marketingOptIn,
     turnstileToken,
-    ...(fields.website ? { website: fields.website } : {}),
+    ...(fields.extraDetails ? { extraDetails: fields.extraDetails } : {}),
     source,
   };
 }
@@ -54,7 +54,11 @@ export function optionalField<K extends string>(
   return trimmed ? ({ [key]: trimmed } as Record<K, string>) : {};
 }
 
-export type FormResult = { ok: true } | { ok: false; error: string };
+export type FormResult =
+  | { ok: true }
+  /** The endpoint refused the address; the page shows its own message on the field. */
+  | { ok: false; invalidField: "email" }
+  | { ok: false; error: string };
 
 interface FailureCopy {
   /** A failed spam check (a 400 without parser issues). */
@@ -90,8 +94,18 @@ export const TURNSTILE_PENDING_MESSAGE: Record<FormLang, string> = {
 };
 
 /**
+ * What a form shows when the check cannot run, for example behind a content
+ * blocker.
+ */
+export const TURNSTILE_FAILED_MESSAGE: Record<FormLang, string> = {
+  en: "The spam check couldn't load. Turn off any content blocker for this page and reload it, or email support@filone.com.",
+  es: "No se ha podido cargar la comprobación antispam. Desactiva cualquier bloqueador de contenido en esta página y recárgala, o escribe a support@filone.com.",
+};
+
+/**
  * Post a form body to /api/forms/<path>. Never throws: every failure comes
- * back as a message to show under the form. `copy` overrides the English
+ * back as a message to show under the form, or as the field the endpoint
+ * refused. `copy` overrides the English
  * generic and network messages (the waitlist keeps its own wording).
  */
 export async function submitForm(
@@ -112,28 +126,33 @@ export async function submitForm(
     return { ok: false, error: messages.network };
   }
   if (response.ok) return { ok: true };
-  return { ok: false, error: await readErrorMessage(response, lang, messages) };
+  return { ok: false, ...(await readFailure(response, lang, messages)) };
 }
 
 /**
- * The message for a refused submission. Any 400 that carries the parser's
- * issues means the page built a body the endpoint refused, which the visitor
- * cannot fix, so they get the generic message; so does any status the
- * endpoint does not explain.
+ * Why a submission was refused. A 400 with the parser's issues means the
+ * endpoint refused the body itself. It is stricter about email addresses than
+ * the page's own check, so an issue there is one the visitor can fix; any other
+ * gets the generic message, and so does any status the endpoint does not explain.
  */
-async function readErrorMessage(
+async function readFailure(
   response: Response,
   lang: FormLang,
   messages: FailureCopy,
-): Promise<string> {
-  if (![400, 502, 503].includes(response.status)) return messages.generic;
-  let body: { message?: unknown; issues?: unknown };
+): Promise<{ invalidField: "email" } | { error: string }> {
+  if (![400, 502, 503].includes(response.status)) return { error: messages.generic };
   try {
-    body = (await response.json()) as typeof body;
+    const body = (await response.json()) as { message?: unknown; issues?: { path?: unknown[] }[] };
+    if (body.issues?.some((issue) => issue.path?.[0] === "email")) {
+      return { invalidField: "email" };
+    }
+    // The message beside the parser's issues is for developers.
+    if (body.issues !== undefined || typeof body.message !== "string") {
+      return { error: messages.generic };
+    }
+    if (lang === "en") return { error: body.message };
+    return { error: (response.status === 400 && messages.spamCheck) || messages.generic };
   } catch {
-    return messages.generic;
+    return { error: messages.generic };
   }
-  if (body.issues !== undefined || typeof body.message !== "string") return messages.generic;
-  if (lang === "en") return body.message;
-  return response.status === 400 && messages.spamCheck ? messages.spamCheck : messages.generic;
 }
