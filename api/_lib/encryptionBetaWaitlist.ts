@@ -1,55 +1,30 @@
 import { z } from "zod";
 import {
-  WAITLIST_CONSENT_TEXT,
-  WAITLIST_MARKETING_OPT_IN_TEXT,
-  WAITLIST_TURNSTILE_ACTION,
-} from "../../src/lib/encryptionBetaWaitlist.js";
+  FORM_CONSENT_TEXT,
+  FORM_MARKETING_OPT_IN_TEXT,
+  FORM_PATHS,
+} from "../../src/lib/formContract.js";
 import { addListEntry, addPersonNote, assertPerson, hasListEntry, splitName } from "./attio.js";
 import type { FormsConfig } from "./config.js";
+import {
+  checkSubmission,
+  commonFormFields,
+  errorResponse,
+  getGreetingName,
+  sourceAttributes,
+} from "./formSubmission.js";
 import { addMarketingContact, sendTemplateEmail } from "./sendgrid.js";
-import { verifyTurnstileToken } from "./turnstile.js";
 
 /** The Attio list the waitlist fills, by its slug. Created by hand in Attio. */
 export const WAITLIST_ATTIO_LIST = "encryption_beta_waitlist";
 
-/**
- * Where the visitor came from, so the lead's Attio record says how they found
- * us. The page reads it from the first page of the visit (src/lib/visitSource.ts).
- */
-const FormSourceSchema = z
-  .object({
-    // Left out when the page cannot know where the visit started.
-    landingPage: z.url().max(2048).optional(),
-    referrer: z.string().max(2048).optional(),
-    utmSource: z.string().max(200).optional(),
-    utmMedium: z.string().max(200).optional(),
-    utmCampaign: z.string().max(200).optional(),
-    utmTerm: z.string().max(200).optional(),
-    utmContent: z.string().max(200).optional(),
-  })
-  .strict();
-
-/**
- * A signup as the page sends it (buildWaitlistRequest).
- *
- * `extraDetails` is the honeypot: a field the page hides from people, so only a bot
- * filling every input sets it. It is accepted here, not refused, so the bot
- * sees the same answer a person does; the handler drops the submission.
- */
+/** A signup as the page sends it (buildWaitlistRequest). */
 export const WaitlistRequestSchema = z
   .object({
     email: z.email().max(254),
     name: z.string().trim().min(1).max(200),
     company: z.string().trim().max(200).optional(),
-    // Submitting the page is the consent to store and process the form
-    // (WAITLIST_CONSENT_TEXT); the literal keeps a request that skipped the
-    // page from being stored without it.
-    consent: z.literal(true),
-    // The optional "other communications" checkbox (WAITLIST_MARKETING_OPT_IN_TEXT).
-    marketingOptIn: z.boolean(),
-    turnstileToken: z.string().min(1).max(2048),
-    extraDetails: z.string().max(2048).optional(),
-    source: FormSourceSchema,
+    ...commonFormFields,
   })
   .strict();
 
@@ -62,7 +37,8 @@ type WaitlistSubmission = z.output<typeof WaitlistRequestSchema>;
  * to the SendGrid Marketing list; nobody else is, so marketing email reaches
  * only people who opted in.
  *
- * Turnstile and the honeypot are checked before anything is written.
+ * Turnstile and the honeypot are checked before anything is written
+ * (checkSubmission).
  *
  * Every accepted request gets the same answer, whether the address is new, was
  * already on the list, or filled the honeypot, so the answer does not say who
@@ -74,52 +50,16 @@ export async function joinEncryptionBetaWaitlist(
   config: FormsConfig,
   now: Date = new Date(),
 ): Promise<Response> {
-  let parsedJson: unknown;
-  try {
-    parsedJson = JSON.parse(await request.text());
-  } catch {
-    return Response.json({ message: "Invalid JSON body." }, { status: 400 });
-  }
-  const parsed = WaitlistRequestSchema.safeParse(parsedJson);
-  if (!parsed.success) {
-    return Response.json(
-      { message: "Invalid request body.", issues: parsed.error.issues },
-      { status: 400 },
-    );
-  }
-  const submission = parsed.data;
-
-  if (submission.extraDetails) {
-    console.warn("[encryption-beta-waitlist] Honeypot filled, submission dropped");
-    return joinedResponse();
-  }
-
-  if (!config.turnstileSecretKey) {
-    console.error("[encryption-beta-waitlist] TURNSTILE_SECRET_KEY is not set");
-    return errorResponse(503, "We couldn't check this form right now. Try again in a minute.");
-  }
-  const check = await verifyTurnstileToken({
-    token: submission.turnstileToken,
-    expectedAction: WAITLIST_TURNSTILE_ACTION,
-    secretKey: config.turnstileSecretKey,
-    isProduction: config.isProduction,
+  const checked = await checkSubmission({
+    request,
+    schema: WaitlistRequestSchema,
+    turnstileAction: FORM_PATHS.encryptionBetaWaitlist,
+    config,
+    log: "[encryption-beta-waitlist]",
   });
-  if (!check.valid) {
-    if (check.reason === "unavailable") {
-      return errorResponse(503, "We couldn't check this form right now. Try again in a minute.");
-    }
-    console.warn("[encryption-beta-waitlist] Turnstile refused the token", {
-      errorCodes: check.errorCodes,
-    });
-    return errorResponse(400, "The spam check failed. Reload the page and try again.");
-  }
-
-  // Without the key nothing would be saved, so production must not answer
-  // "joined". Previews have no key on purpose and carry on.
-  if (config.isProduction && !config.attioApiKey) {
-    console.error("[encryption-beta-waitlist] ATTIO_API_KEY is not set");
-    return errorResponse(503, "We couldn't save your signup. Try again in a minute.");
-  }
+  if (checked.kind === "refused") return checked.response;
+  if (checked.kind === "bot") return joinedResponse();
+  const { submission } = checked;
 
   let isFirstSignup: boolean;
   try {
@@ -164,20 +104,7 @@ async function recordSignup(
       // opt-in the person gave on another one.
       marketingOptInAt: submission.marketingOptIn ? now.toISOString() : undefined,
     },
-    // Where they first came from: a repeat signup must not erase the campaign
-    // that brought them.
-    firstValues: {
-      name: submission.name,
-      attributes: {
-        landingPage: source.landingPage,
-        referrer: source.referrer,
-        utmSource: source.utmSource,
-        utmMedium: source.utmMedium,
-        utmCampaign: source.utmCampaign,
-        utmTerm: source.utmTerm,
-        utmContent: source.utmContent,
-      },
-    },
+    firstValues: { name: splitName(submission.name), attributes: sourceAttributes(source) },
   });
 
   const isFirstSignup = !(await hasListEntry(apiKey, WAITLIST_ATTIO_LIST, personId));
@@ -199,9 +126,9 @@ async function recordSignup(
       [
         ...(submission.company ? [`Company: ${submission.company}`] : []),
         ...(source.landingPage ? [`Signed up from: ${source.landingPage}`] : []),
-        `Consent given ${now.toISOString()}: "${WAITLIST_CONSENT_TEXT}"`,
+        `Consent given ${now.toISOString()}: "${FORM_CONSENT_TEXT.en}"`,
         ...(submission.marketingOptIn
-          ? [`Opted in ${now.toISOString()}: "${WAITLIST_MARKETING_OPT_IN_TEXT}"`]
+          ? [`Opted in ${now.toISOString()}: "${FORM_MARKETING_OPT_IN_TEXT.en}"`]
           : []),
       ].join("\n\n"),
     );
@@ -214,31 +141,14 @@ async function recordSignup(
   return isFirstSignup;
 }
 
-/** Longer than nearly every first name, and too short to carry a message. */
-const MAX_GREETING_NAME_LENGTH = 40;
-
-/**
- * The first name to greet the person by, or an empty string when what they typed
- * could be more than a name. Nobody has confirmed the address yet, so the email
- * may reach a stranger: mail apps turn text such as "evil.example/x" into a link.
- */
-export function getGreetingName(name: string): string {
-  const { firstName } = splitName(name);
-  const isUnsafe =
-    /[\r\n\u2028\u2029]/.test(name) ||
-    /[/:.@]/.test(firstName) ||
-    firstName.length > MAX_GREETING_NAME_LENGTH;
-  return isUnsafe ? "" : firstName;
-}
-
 async function sendConfirmation(submission: WaitlistSubmission, config: FormsConfig) {
-  if (!config.sendGridApiKey || !config.sendGridWaitlistTemplateId) {
+  if (!config.sendGridApiKey || !config.sendGridTemplateIds.encryptionBetaWaitlist) {
     console.log("[encryption-beta-waitlist] No SendGrid key or template here, no email sent");
     return;
   }
   await sendTemplateEmail({
     apiKey: config.sendGridApiKey,
-    templateId: config.sendGridWaitlistTemplateId,
+    templateId: config.sendGridTemplateIds.encryptionBetaWaitlist,
     to: submission.email,
     data: { name: getGreetingName(submission.name) },
   });
@@ -259,8 +169,4 @@ async function addToMarketingList(submission: WaitlistSubmission, config: FormsC
 
 function joinedResponse(): Response {
   return Response.json({ status: "joined" }, { status: 200 });
-}
-
-function errorResponse(status: number, message: string): Response {
-  return Response.json({ message }, { status });
 }

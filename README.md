@@ -33,8 +33,10 @@ src/
 ├── lib/
 │   ├── pricing.ts      # Prices and competitor rates (pricing.constants.mjs holds the raw numbers)
 │   ├── encryptionBetaWaitlist.ts # The waitlist form's side of its function
-│   ├── visitSource.ts  # First page, referrer and UTM tags sent with that form
-│   ├── hubspot.ts      # Portal ID, form GUIDs, Forms API submit helper
+│   ├── visitSource.ts  # First page, referrer and UTM tags sent with every form
+│   ├── formContract.ts # What the forms' pages and functions share
+│   ├── formRequests.ts # Request bodies of the lead forms
+│   ├── formsEndpoint.ts # Posts a form to its function, and the error messages
 │   ├── console-url.ts  # Host-aware console links (see "Demo-alias domain")
 │   ├── s3-endpoint.ts  # S3 endpoint quoted in code samples
 │   ├── i18n.ts         # English/Spanish copy for the shared navbar and footer
@@ -76,16 +78,22 @@ Main pages: `/`, `/pricing`, `/workloads`, `/host`, `/partners`, `/about`, `/blo
 
 When copy changes a claim, also update `public/llms.txt` and `public/llms-full.txt`. They're maintained by hand.
 
-## HubSpot integration
+## Forms
 
-Marketing forms submit to HubSpot via the [Forms API v3](https://developers.hubspot.com/docs/api/marketing/forms):
+Marketing forms post to Vercel functions on this origin, at `/api/forms/<form>`:
 
 - **Contact Sales**: `/contact-sales` and `/lp/es/contacto`
 - **Support**: `/support` and `/lp/es/soporte`
 - **Partner Apply**: `/partners/apply`
-- **Neocloud Apply**: `/host/apply`. Its GPU and timeline fields are custom properties; the internal names and objects are listed at the top of `NeocloudApplyPage.tsx`.
+- **Host Apply**: `/host/apply`
+- **Trust document request**: `/trust/request`
+- **Encryption beta waitlist**: `/waitlist/client-side-encryption`
 
-Portal ID and form GUIDs are centralised in `src/lib/hubspot.ts`. Every Forms-API `<form>` needs `data-hs-do-not-collect`, or HubSpot also logs a duplicate "non-HubSpot form" submission.
+The shared client is `src/lib/formsEndpoint.ts`; each form's request body is built in `src/lib/formRequests.ts` (the waitlist's in `src/lib/encryptionBetaWaitlist.ts`). The endpoint refuses unknown keys, so a body must match its schema exactly. Every form renders `TurnstileWidget` with its own action (the same string as its path) and a hidden `extraDetails` honeypot input. Every `<form>` also needs `data-hs-do-not-collect="true"` for as long as `index.html` loads the HubSpot tracking script, or HubSpot collects the submission too.
+
+The functions are in `api/forms/`: `[form].ts` serves the lead forms listed in `api/_lib/leadForms.ts`, and `encryption-beta-waitlist.ts` the waitlist. Their code is in `api/_lib/`, which Vercel doesn't deploy as functions, and tests sit beside it. Each submission is saved to Attio, the team gets an email about each lead form submission, the forms that send a follow-up do so from a SendGrid dynamic template, and a visitor who opts in joins the SendGrid Marketing list. `src/lib/formContract.ts` holds what the pages and functions share; it imports nothing, because the functions can't resolve the `@/` alias.
+
+The variables the functions read are listed under [Form functions](#form-functions).
 
 ### Blog
 
@@ -99,24 +107,28 @@ Deployed on **Vercel**. Pushing to `main` triggers a production deployment autom
 
 ### Form functions
 
-The waitlist form posts to a Vercel function in `api/forms/`. Set its variables for the **Production** environment only, in **both** Vercel projects that build this repo (see below): a project without them refuses every signup on its own domains.
+The forms post to Vercel functions in `api/forms/`. Set their variables for the **Production** environment only, in the `fil-one` Vercel project, then redeploy: new values apply only to new deployments.
 
 | Variable | Use |
 |---|---|
-| `VITE_TURNSTILE_SITE_KEY` | Cloudflare Turnstile site key, read at build time. Its widget must allow every hostname the two projects serve |
-| `TURNSTILE_SECRET_KEY` | The matching secret. Without it production refuses every signup |
-| `ATTIO_API_KEY` | Saves signups. Without it production refuses every signup |
-| `SENDGRID_API_KEY` | Sends the confirmation and adds opted-in people to the Marketing list |
-| `SENDGRID_WAITLIST_TEMPLATE_ID` | Dynamic template of the confirmation. `{{name}}` is a first name, and empty when the name typed isn't safe to email |
+| `VITE_TURNSTILE_SITE_KEY` | Cloudflare Turnstile site key, read at build time. Its widget must allow every hostname that serves the forms, `www.filone.com` and `www.filone.ai`: on any other, no form can be sent |
+| `TURNSTILE_SECRET_KEY` | The matching secret. Without it production refuses every form |
+| `ATTIO_API_KEY` | Saves submissions. Without it production refuses every form |
+| `SENDGRID_API_KEY` | Sends the emails to the team and the follow-ups, and adds opted-in people to the Marketing list |
+| `SENDGRID_WAITLIST_TEMPLATE_ID` | Dynamic template of the waitlist confirmation. `{{name}}` is a first name, and empty when the name typed isn't safe to email |
+| `SENDGRID_TRUST_REQUEST_TEMPLATE_ID` | Dynamic template of the trust request follow-up. `{{firstName}}` follows the same rule as the waitlist's `{{name}}` |
+| `SENDGRID_PARTNER_APPLY_TEMPLATE_ID` | The same for the partner application |
+| `SENDGRID_HOST_APPLY_TEMPLATE_ID` | The same for the host application |
+| `FORMS_TEAM_EMAIL` | Optional. The inbox emailed about each lead form submission; `support@filone.com` when unset |
 | `SENDGRID_MARKETING_LIST_ID` | Marketing list. Without it nobody is added |
 
 Previews and local runs use Cloudflare's testing keys, which pass every check, so the functions ignore the Attio and SendGrid variables there.
 
 ### Demo-alias domain
 
-`fil.one` keeps landing on blocklists, and the `.one` TLD itself is flagged, which breaks live demos. The same deployment is therefore also served from **`filone.ai`** — an alias whose only value is an unflagged reputation. `filone.com` is the canonical, public, indexed domain. `fil.one` still serves the same pages, canonicalised to `filone.com`, until it redirects there too.
+`fil.one` keeps landing on blocklists, and the `.one` TLD itself is flagged, which breaks live demos. The same deployment is therefore also served from **`filone.ai`** — an alias whose only value is an unflagged reputation. `filone.com` is the canonical, public, indexed domain. `fil.one` redirects to `filone.com`.
 
-Two Vercel projects build this repo from `main`: `filone.com` serves `www.filone.com`, and `fil-one` serves `www.fil.one` and the alias, `www.filone.ai`. Each apex domain is attached to the same project as its `www` host and redirects there. Check which project a domain is on before changing its settings or environment variables. The console is served on `app.filone.ai` from the same CloudFront distribution — see `PROD_CONSOLE_ALIAS_HOSTS` in `fil-one/fil-one`, `packages/shared/src/constants.ts`. DNS for the whole zone lives in `environments/prod/filone-ai.tf` in `fil-one/infrastructure`.
+One Vercel project, `fil-one`, builds this repo from `main` and serves every domain: `www.filone.com`, `www.filone.ai`, and `www.fil.one`, which redirects to `www.filone.com`. Each apex domain redirects to its `www` host. The console is served on `app.filone.ai` from the same CloudFront distribution — see `PROD_CONSOLE_ALIAS_HOSTS` in `fil-one/fil-one`, `packages/shared/src/constants.ts`. DNS for the whole zone lives in `environments/prod/filone-ai.tf` in `fil-one/infrastructure`.
 
 **The alias must stay out of search results.** `vercel.json` sends `X-Robots-Tag: noindex, nofollow` for `(www.)?filone.ai` via a host-conditional `has` rule, placed first so it applies regardless of whether Vercel evaluates `headers` cumulatively or first-match. Canonicals need no special handling: `index.html` and `useSeo` already emit absolute `https://www.filone.com/…` URLs on every host, so the alias points search engines at the canonical domain by itself. **Do not** add a `Disallow` for the alias in `robots.txt` — that would stop crawlers fetching the page at all, so they would never see the `noindex` header, and the two mechanisms would cancel out. The `has.value` pattern is unanchored, so it also matches a host merely containing the alias; that only ever over-applies `noindex`, which is the safe direction.
 

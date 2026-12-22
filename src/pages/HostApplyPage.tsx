@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { trackEvent } from "@/lib/analytics";
 import PlatformNavbar from "@/components/PlatformNavbar";
 import Footer from "@/components/Footer";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { useSeo } from "@/hooks/useSeo";
 import { SectionLabel } from "@/components/LandingPrimitives";
 import {
@@ -14,22 +15,26 @@ import {
   FormError,
 } from "@/components/FormControls";
 import {
-  HS_NEOCLOUD_FORM_GUID,
-  HS_MARKETING_SUBSCRIPTION_TYPE_ID,
-  submitHubSpotForm,
-} from "@/lib/hubspot";
-import { validateFields, hasErrors, focusFirstInvalid, type FieldErrors } from "@/lib/formValidation";
+  FORM_CONSENT_TEXT,
+  FORM_MARKETING_OPT_IN_TEXT,
+  FORM_MAX_LENGTHS,
+} from "@/lib/formContract";
+import {
+  TURNSTILE_FAILED_MESSAGE,
+  TURNSTILE_PENDING_MESSAGE,
+  submitForm,
+} from "@/lib/formsEndpoint";
+import { FORM_PATHS, buildHostApplyRequest } from "@/lib/formRequests";
+import { getVisitSource } from "@/lib/visitSource";
+import {
+  validateFields,
+  hasErrors,
+  focusFirstInvalid,
+  getInvalidEmailMessage,
+  type FieldErrors,
+} from "@/lib/formValidation";
 
-/*
- * HubSpot form fields this page submits, by the internal names and objects the
- * HubSpot neocloud form uses. Dropdown values must match the properties'
- * option values exactly (FLEET_SIZES, TIMELINES below):
- *   contact 0-1: firstname, lastname, email, jobtitle,
- *                where_are_your_gpus_located, gpu_fleet_size,
- *                when_are_you_looking_to_start
- *   company 0-2: name, tell_us_about_your_business
- */
-
+// Option values are sent to the forms endpoint as-is (buildHostApplyRequest).
 const FLEET_SIZES = ["Under 500 GPUs", "500 to 5,000 GPUs", "Over 5,000 GPUs"];
 const TIMELINES = ["Now", "This quarter", "Just exploring"];
 
@@ -48,8 +53,12 @@ const NeocloudApplyPage = () => {
     fleetSize: "",
     timeline: "",
     message: "",
-    consent: false,
+    extraDetails: "",
+    marketingOptIn: false,
   });
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileFailed, setTurnstileFailed] = useState(false);
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<ReactNode>(null);
@@ -64,6 +73,9 @@ const NeocloudApplyPage = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // React clears currentTarget once this handler first awaits.
+    const formElement = e.currentTarget;
+    setError(null);
     const fieldErrors = validateFields<NeocloudField>({
       firstname: { value: form.firstname, required: true },
       lastname: { value: form.lastname, required: true },
@@ -72,52 +84,39 @@ const NeocloudApplyPage = () => {
     });
     setErrors(fieldErrors);
     if (hasErrors(fieldErrors)) {
-      focusFirstInvalid(e.currentTarget);
+      focusFirstInvalid(formElement);
+      return;
+    }
+    if (!turnstileToken) {
+      // A failed check already shows its own message, and waiting won't help.
+      if (!turnstileFailed) setError(TURNSTILE_PENDING_MESSAGE.en);
       return;
     }
     setLoading(true);
-    setError(null);
 
-    const optional = (objectTypeId: "0-1" | "0-2", name: string, value: string) =>
-      value ? [{ objectTypeId, name, value }] : [];
-
-    const result = await submitHubSpotForm({
-      formGuid: HS_NEOCLOUD_FORM_GUID,
-      pageName: "Neocloud Contact",
-      fields: [
-        { objectTypeId: "0-1", name: "firstname", value: form.firstname },
-        { objectTypeId: "0-1", name: "lastname", value: form.lastname },
-        { objectTypeId: "0-1", name: "email", value: form.email },
-        { objectTypeId: "0-2", name: "name", value: form.company },
-        ...optional("0-1", "jobtitle", form.jobtitle),
-        ...optional("0-1", "where_are_your_gpus_located", form.gpuLocations),
-        ...optional("0-1", "gpu_fleet_size", form.fleetSize),
-        ...optional("0-1", "when_are_you_looking_to_start", form.timeline),
-        ...optional("0-2", "tell_us_about_your_business", form.message),
-      ],
-      legalConsentOptions: {
-        consent: {
-          consentToProcess: true,
-          text: "By clicking submit, you consent to allow Fil One to store and process the information submitted.",
-          communications: [
-            {
-              value: form.consent,
-              subscriptionTypeId: HS_MARKETING_SUBSCRIPTION_TYPE_ID,
-              text: "I agree to receive other communications from Fil One.",
-            },
-          ],
-        },
-      },
-    });
+    const result = await submitForm(
+      FORM_PATHS.hostApply,
+      buildHostApplyRequest(form, turnstileToken, getVisitSource()),
+    );
 
     setLoading(false);
-    if (!result.ok) {
+    if ("invalidField" in result) {
+      // Refused before the spam check, so the token is still unspent.
+      setErrors({ [result.invalidField]: getInvalidEmailMessage() });
+      focusFirstInvalid(formElement);
+      return;
+    }
+    if ("error" in result) {
       setError(result.error);
+      // A token works once, so a retry needs a new one.
+      setTurnstileReset((n) => n + 1);
       return;
     }
     setSubmitted(true);
     trackEvent("Form Submit", { form: "neocloud-apply", page: window.location.pathname });
   };
+
+  const formError = error ?? (turnstileFailed ? TURNSTILE_FAILED_MESSAGE.en : null);
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-white">
@@ -151,21 +150,22 @@ const NeocloudApplyPage = () => {
             <form onSubmit={handleSubmit} data-hs-do-not-collect="true" className="flex flex-col gap-6" noValidate>
 
               <div className="grid grid-cols-2 gap-4">
-                <TextField label="First name" required type="text" placeholder="Jane" value={form.firstname} onChange={set("firstname")} error={errors.firstname} />
-                <TextField label="Last name" required type="text" placeholder="Smith" value={form.lastname} onChange={set("lastname")} error={errors.lastname} />
+                <TextField label="First name" required type="text" placeholder="Jane" maxLength={FORM_MAX_LENGTHS.firstName} value={form.firstname} onChange={set("firstname")} error={errors.firstname} />
+                <TextField label="Last name" required type="text" placeholder="Smith" maxLength={FORM_MAX_LENGTHS.lastName} value={form.lastname} onChange={set("lastname")} error={errors.lastname} />
               </div>
 
-              <TextField label="Work email" required type="email" placeholder="jane@acme.com" value={form.email} onChange={set("email")} error={errors.email} />
+              <TextField label="Work email" required type="email" placeholder="jane@acme.com" maxLength={FORM_MAX_LENGTHS.email} value={form.email} onChange={set("email")} error={errors.email} />
 
               <div className="grid grid-cols-2 gap-4">
-                <TextField label="Company name" required type="text" placeholder="Acme GPU Cloud" value={form.company} onChange={set("company")} error={errors.company} />
-                <TextField label="Job title" type="text" placeholder="Head of Infrastructure" value={form.jobtitle} onChange={set("jobtitle")} />
+                <TextField label="Company name" required type="text" placeholder="Acme GPU Cloud" maxLength={FORM_MAX_LENGTHS.company} value={form.company} onChange={set("company")} error={errors.company} />
+                <TextField label="Job title" type="text" placeholder="Head of Infrastructure" maxLength={FORM_MAX_LENGTHS.jobTitle} value={form.jobtitle} onChange={set("jobtitle")} />
               </div>
 
               <TextField
                 label="Where are your GPUs located?"
                 type="text"
                 placeholder="e.g. our own facility in Frankfurt, colocation in Dallas"
+                maxLength={FORM_MAX_LENGTHS.gpuLocations}
                 value={form.gpuLocations}
                 onChange={set("gpuLocations")}
               />
@@ -187,11 +187,29 @@ const NeocloudApplyPage = () => {
 
               <TextAreaField
                 label="Tell us about your platform"
+                maxLength={FORM_MAX_LENGTHS.longAnswer}
                 value={form.message}
                 onChange={set("message")}
                 placeholder="Who your customers are, what they store today, and which workload you would start with."
                 className="min-h-[110px]"
               />
+
+              {/* Honeypot: kept off screen and out of the tab order, so only a
+                  bot that fills every input sets it. Its name matches nothing a
+                  browser or password manager fills in for a person. */}
+              <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+                <label>
+                  Extra details
+                  <input
+                    type="text"
+                    name="extraDetails"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={form.extraDetails}
+                    onChange={set("extraDetails")}
+                  />
+                </label>
+              </div>
 
               <div className="h-px w-full bg-black/[0.07]" />
 
@@ -199,17 +217,27 @@ const NeocloudApplyPage = () => {
                 Fil One is committed to protecting your privacy. We'll only use your personal information to administer your account and provide the products and services you requested. From time to time we'd like to contact you about our products and services.
               </p>
 
-              <Checkbox checked={form.consent} onChange={(checked) => setForm((f) => ({ ...f, consent: checked }))}>
-                I agree to receive other communications from Fil One.
+              <Checkbox checked={form.marketingOptIn} onChange={(checked) => setForm((f) => ({ ...f, marketingOptIn: checked }))}>
+                {FORM_MARKETING_OPT_IN_TEXT.en}
               </Checkbox>
 
               <p className="font-sans font-normal text-[12.5px] leading-[1.7] text-zinc-500">
                 You can unsubscribe at any time. For more information, review our{" "}
                 <a href="/privacy" className="text-zinc-500 underline">Privacy Policy</a>.
-                {" "}By clicking submit, you consent to allow Fil One to store and process the information submitted.
+                {" "}{FORM_CONSENT_TEXT.en}
               </p>
 
-              {error && <FormError>{error}</FormError>}
+              <TurnstileWidget
+                action={FORM_PATHS.hostApply}
+                onToken={(token) => {
+                  setTurnstileToken(token);
+                  if (token) setTurnstileFailed(false);
+                }}
+                onFailure={() => setTurnstileFailed(true)}
+                resetSignal={turnstileReset}
+              />
+
+              {formError && <FormError>{formError}</FormError>}
 
               <SubmitButton loading={loading}>
                 {loading ? "Submitting…" : "Submit"}

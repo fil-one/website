@@ -36,13 +36,6 @@ declare global {
   }
 }
 
-/**
- * What a form shows when the check cannot run, for example behind a content
- * blocker. A form in another language shows its own text instead.
- */
-export const TURNSTILE_FAILED_MESSAGE =
-  "The spam check couldn't load. Turn off any content blocker for this page and reload it, or email support@filone.com.";
-
 let scriptPromise: Promise<TurnstileApi> | undefined;
 
 /** Load Cloudflare's script once per page, however many widgets ask for it. */

@@ -6,6 +6,7 @@ import PlatformNavbar from "@/components/PlatformNavbar";
 import Footer from "@/components/Footer";
 import Icon from "@/components/Icon";
 import TextLink from "@/components/TextLink";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { useSeo } from "@/hooks/useSeo";
 import {
   TextField,
@@ -17,11 +18,24 @@ import {
   FormError,
 } from "@/components/FormControls";
 import {
-  HS_TRUST_REQUEST_FORM_GUID,
-  HS_MARKETING_SUBSCRIPTION_TYPE_ID,
-  submitHubSpotForm,
-} from "@/lib/hubspot";
-import { validateFields, hasErrors, focusFirstInvalid, type FieldErrors } from "@/lib/formValidation";
+  FORM_CONSENT_TEXT,
+  FORM_MARKETING_OPT_IN_TEXT,
+  FORM_MAX_LENGTHS,
+} from "@/lib/formContract";
+import {
+  TURNSTILE_FAILED_MESSAGE,
+  TURNSTILE_PENDING_MESSAGE,
+  submitForm,
+} from "@/lib/formsEndpoint";
+import { FORM_PATHS, buildTrustRequestRequest } from "@/lib/formRequests";
+import { getVisitSource } from "@/lib/visitSource";
+import {
+  validateFields,
+  hasErrors,
+  focusFirstInvalid,
+  getInvalidEmailMessage,
+  type FieldErrors,
+} from "@/lib/formValidation";
 import { TRUST_DOCUMENTS } from "@/lib/trustDocuments";
 
 type RequestField = "firstname" | "lastname" | "company" | "email" | "documents";
@@ -39,15 +53,19 @@ const TrustRequestPage = () => {
       email: "",
       documents: TRUST_DOCUMENTS.some((d) => d.value === preselected) ? [preselected as string] : [],
       note: "",
-      consent: false,
+      extraDetails: "",
+      marketingOptIn: false,
     };
   });
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileFailed, setTurnstileFailed] = useState(false);
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<FieldErrors<RequestField>>({});
 
-  const set = (key: Exclude<RequestField, "documents"> | "note") => (
+  const set = (key: Exclude<RequestField, "documents"> | "note" | "extraDetails") => (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
     setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -64,6 +82,9 @@ const TrustRequestPage = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // React clears currentTarget once this handler first awaits.
+    const formElement = e.currentTarget;
+    setError(null);
     const fieldErrors = validateFields<RequestField>({
       firstname: { value: form.firstname, required: true },
       lastname: { value: form.lastname, required: true },
@@ -77,47 +98,39 @@ const TrustRequestPage = () => {
     });
     setErrors(fieldErrors);
     if (hasErrors(fieldErrors)) {
-      focusFirstInvalid(e.currentTarget);
+      focusFirstInvalid(formElement);
+      return;
+    }
+    if (!turnstileToken) {
+      // A failed check already shows its own message, and waiting won't help.
+      if (!turnstileFailed) setError(TURNSTILE_PENDING_MESSAGE.en);
       return;
     }
     setLoading(true);
-    setError(null);
 
-    const result = await submitHubSpotForm({
-      formGuid: HS_TRUST_REQUEST_FORM_GUID,
-      pageName: "Trust Center Document Request",
-      fields: [
-        { objectTypeId: "0-1", name: "firstname", value: form.firstname },
-        { objectTypeId: "0-1", name: "lastname", value: form.lastname },
-        { objectTypeId: "0-2", name: "name", value: form.company },
-        { objectTypeId: "0-1", name: "email", value: form.email },
-        // Multi-checkbox properties take semicolon-separated option values.
-        { objectTypeId: "0-1", name: "trust_documents_requested", value: form.documents.join(";") },
-        { objectTypeId: "0-1", name: "trust_request_note", value: form.note },
-      ],
-      legalConsentOptions: {
-        consent: {
-          consentToProcess: true,
-          text: "By clicking submit, you consent to allow Fil One to store and process the information submitted.",
-          communications: [
-            {
-              value: form.consent,
-              subscriptionTypeId: HS_MARKETING_SUBSCRIPTION_TYPE_ID,
-              text: "I agree to receive other communications from Fil One.",
-            },
-          ],
-        },
-      },
-    });
+    const result = await submitForm(
+      FORM_PATHS.trustRequest,
+      buildTrustRequestRequest(form, turnstileToken, getVisitSource()),
+    );
 
     setLoading(false);
-    if (!result.ok) {
+    if ("invalidField" in result) {
+      // Refused before the spam check, so the token is still unspent.
+      setErrors({ [result.invalidField]: getInvalidEmailMessage() });
+      focusFirstInvalid(formElement);
+      return;
+    }
+    if ("error" in result) {
       setError(result.error);
+      // A token works once, so a retry needs a new one.
+      setTurnstileReset((n) => n + 1);
       return;
     }
     setSubmitted(true);
     trackEvent("Form Submit", { form: "trust-request", page: window.location.pathname });
   };
+
+  const formError = error ?? (turnstileFailed ? TURNSTILE_FAILED_MESSAGE.en : null);
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-white">
@@ -173,6 +186,7 @@ const TrustRequestPage = () => {
                   required
                   type="text"
                   autoComplete="given-name"
+                  maxLength={FORM_MAX_LENGTHS.firstName}
                   value={form.firstname}
                   onChange={set("firstname")}
                   placeholder="Jane"
@@ -183,6 +197,7 @@ const TrustRequestPage = () => {
                   required
                   type="text"
                   autoComplete="family-name"
+                  maxLength={FORM_MAX_LENGTHS.lastName}
                   value={form.lastname}
                   onChange={set("lastname")}
                   placeholder="Smith"
@@ -195,6 +210,7 @@ const TrustRequestPage = () => {
                 required
                 type="text"
                 autoComplete="organization"
+                maxLength={FORM_MAX_LENGTHS.company}
                 value={form.company}
                 onChange={set("company")}
                 placeholder="Acme Inc."
@@ -206,6 +222,7 @@ const TrustRequestPage = () => {
                 required
                 type="email"
                 autoComplete="email"
+                maxLength={FORM_MAX_LENGTHS.email}
                 value={form.email}
                 onChange={set("email")}
                 placeholder="jane@acme.com"
@@ -215,31 +232,59 @@ const TrustRequestPage = () => {
               <TextAreaField
                 label="Anything else we should know?"
                 rows={4}
+                maxLength={FORM_MAX_LENGTHS.longAnswer}
                 value={form.note}
                 onChange={set("note")}
                 placeholder="For example, your company's legal entity name"
               />
 
+              {/* Honeypot: kept off screen and out of the tab order, so only a
+                  bot that fills every input sets it. Its name matches nothing a
+                  browser or password manager fills in for a person. */}
+              <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+                <label>
+                  Extra details
+                  <input
+                    type="text"
+                    name="extraDetails"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={form.extraDetails}
+                    onChange={set("extraDetails")}
+                  />
+                </label>
+              </div>
+
               <div className="h-px w-full bg-black/[0.07]" />
 
               <Checkbox
-                checked={form.consent}
-                onChange={(checked) => setForm((f) => ({ ...f, consent: checked }))}
+                checked={form.marketingOptIn}
+                onChange={(checked) => setForm((f) => ({ ...f, marketingOptIn: checked }))}
               >
-                I agree to receive other communications from Fil One.
+                {FORM_MARKETING_OPT_IN_TEXT.en}
               </Checkbox>
 
               <p className="font-sans font-normal text-[12.5px] leading-[1.7] text-zinc-500">
                 You can unsubscribe at any time. For more information, review our{" "}
                 <a href="/privacy" className="text-zinc-500 underline">Privacy Policy</a>.
-                {" "}By clicking submit, you consent to allow Fil One to store and process the information submitted.
+                {" "}{FORM_CONSENT_TEXT.en}
               </p>
+
+              <TurnstileWidget
+                action={FORM_PATHS.trustRequest}
+                onToken={(token) => {
+                  setTurnstileToken(token);
+                  if (token) setTurnstileFailed(false);
+                }}
+                onFailure={() => setTurnstileFailed(true)}
+                resetSignal={turnstileReset}
+              />
 
               <div className="flex flex-col gap-2 pt-1">
                 <SubmitButton loading={loading}>
                   {loading ? "Submitting…" : "Request documents"}
                 </SubmitButton>
-                {error && <FormError>{error}</FormError>}
+                {formError && <FormError>{formError}</FormError>}
               </div>
 
             </form>

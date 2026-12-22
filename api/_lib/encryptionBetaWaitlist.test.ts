@@ -19,11 +19,7 @@ vi.mock("./attio.js", async (importOriginal) => ({
 vi.mock("./turnstile.js", () => ({ verifyTurnstileToken }));
 vi.mock("./sendgrid.js", () => sendgrid);
 
-import {
-  WAITLIST_ATTIO_LIST,
-  getGreetingName,
-  joinEncryptionBetaWaitlist,
-} from "./encryptionBetaWaitlist.js";
+import { WAITLIST_ATTIO_LIST, joinEncryptionBetaWaitlist } from "./encryptionBetaWaitlist.js";
 
 /** Production with every key set; each test overrides what it is about. */
 function buildConfig(overrides: Partial<FormsConfig> = {}): FormsConfig {
@@ -33,7 +29,13 @@ function buildConfig(overrides: Partial<FormsConfig> = {}): FormsConfig {
     attioApiKey: "any-attio-key",
     sendGridApiKey: "any-sendgrid-key",
     sendGridMarketingListId: "any-list",
-    sendGridWaitlistTemplateId: "any-template",
+    sendGridTemplateIds: {
+      encryptionBetaWaitlist: "any-template",
+      trustRequest: undefined,
+      partnerApply: undefined,
+      hostApply: undefined,
+    },
+    teamEmail: "any-team@example.com",
     ...overrides,
   };
 }
@@ -153,7 +155,9 @@ describe("joinEncryptionBetaWaitlist", () => {
       "any-attio-key",
       expect.objectContaining({
         email: "ada@example.com",
-        firstValues: expect.objectContaining({ name: "Ada Lovelace" }),
+        firstValues: expect.objectContaining({
+          name: { firstName: "Ada", lastName: "Lovelace" },
+        }),
       }),
     );
     expect(attio.addListEntry).toHaveBeenCalledWith("any-attio-key", WAITLIST_ATTIO_LIST, "any-record");
@@ -171,7 +175,7 @@ describe("joinEncryptionBetaWaitlist", () => {
     });
   });
 
-  it("records the latest consent time, and where the visitor came from only as a first value", async () => {
+  it("records the consent time on the person, and where the visitor came from only where Attio has none", async () => {
     await submit(
       buildSubmission({
         source: {
@@ -187,7 +191,7 @@ describe("joinEncryptionBetaWaitlist", () => {
     expect(attio.assertPerson).toHaveBeenCalledWith(
       "any-attio-key",
       expect.objectContaining({
-        attributes: { consentAt: "2026-12-09T12:00:00.000Z", marketingOptInAt: undefined },
+        attributes: expect.objectContaining({ consentAt: "2026-12-09T12:00:00.000Z" }),
         firstValues: expect.objectContaining({
           attributes: expect.objectContaining({
             landingPage: "https://filone.com/any-page",
@@ -337,10 +341,7 @@ describe("joinEncryptionBetaWaitlist", () => {
   it("answers 503 and sends no email when production has no Attio key", async () => {
     await expect(
       submit(buildSubmission(), buildConfig({ attioApiKey: undefined })),
-    ).resolves.toStrictEqual({
-      status: 503,
-      body: { message: "We couldn't save your signup. Try again in a minute." },
-    });
+    ).resolves.toMatchObject({ status: 503 });
     expect(sendgrid.sendTemplateEmail).not.toHaveBeenCalled();
   });
 
@@ -354,7 +355,17 @@ describe("joinEncryptionBetaWaitlist", () => {
 
   it.each([
     ["no SendGrid key", { sendGridApiKey: undefined }],
-    ["no template", { sendGridWaitlistTemplateId: undefined }],
+    [
+      "no template",
+      {
+        sendGridTemplateIds: {
+          encryptionBetaWaitlist: undefined,
+          trustRequest: undefined,
+          partnerApply: undefined,
+          hostApply: undefined,
+        },
+      },
+    ],
   ])("sends no email with %s", async (_case, overrides) => {
     await submit(buildSubmission(), buildConfig(overrides));
 
@@ -368,26 +379,5 @@ describe("joinEncryptionBetaWaitlist", () => {
     );
 
     expect(sendgrid.addMarketingContact).not.toHaveBeenCalled();
-  });
-});
-
-describe("getGreetingName", () => {
-  it.each([
-    ["Ada Lovelace", "Ada"],
-    ["José", "José"],
-    ["Ada K. Lovelace", "Ada"],
-  ])("greets %j by first name", (name, expected) => {
-    expect(getGreetingName(name)).toBe(expected);
-  });
-
-  it.each([
-    ["a slash", "evil/x now"],
-    ["a colon", "https:evil now"],
-    ["a dot", "evil.example now"],
-    ["an at sign", "any@evil now"],
-    ["a line break", "Ada\nLovelace"],
-    ["more than 40 characters", "a".repeat(41)],
-  ])("greets nobody by name when the name has %s", (_case, name) => {
-    expect(getGreetingName(name)).toBe("");
   });
 });

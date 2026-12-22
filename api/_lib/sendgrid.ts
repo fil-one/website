@@ -1,9 +1,10 @@
 /**
  * The SendGrid calls the forms make: a confirmation email from a dynamic
- * template, and adding an opted-in person to the Marketing list. The email's
- * copy lives in the template in SendGrid, so this sends only who it is for.
+ * template, a plain-text email to the team, and adding an opted-in person to
+ * the Marketing list. A template's copy lives in SendGrid, so sending one takes
+ * only who it is for.
  *
- * Neither call throws: the caller has already saved the signup in Attio, and a
+ * No call throws: the caller has already saved the submission in Attio, and a
  * failure here is logged for someone to follow up by hand.
  */
 
@@ -22,17 +23,46 @@ export type SendGridResult =
   /** The request never got an answer: a network error, or the timeout. */
   | { ok: false; reason: "request_failed" };
 
-/** Send the dynamic template `templateId` to one person, filling it with `data`. */
+/**
+ * Send the dynamic template `templateId` to one person, filling it with
+ * `data`. `fromName` replaces the sender's display name, and `replyTo` is where
+ * replies go for an email a person may answer; without it a reply goes to the
+ * no-reply sender.
+ */
 export async function sendTemplateEmail(params: {
   apiKey: string;
   templateId: string;
   to: string;
   data: Record<string, string>;
+  fromName?: string;
+  replyTo?: string;
 }): Promise<SendGridResult> {
   return send(params.apiKey, "send email", "POST", "/v3/mail/send", {
-    from: SENDER,
+    from: { ...SENDER, ...(params.fromName ? { name: params.fromName } : {}) },
+    ...(params.replyTo ? { reply_to: { email: params.replyTo } } : {}),
     template_id: params.templateId,
     personalizations: [{ to: [{ email: params.to }], dynamic_template_data: params.data }],
+  });
+}
+
+/**
+ * Send an email written here rather than in a SendGrid template. Plain text
+ * only: what visitors typed goes in as it is, with no markup to escape.
+ */
+export async function sendTextEmail(params: {
+  apiKey: string;
+  to: string;
+  subject: string;
+  text: string;
+  fromName: string;
+  replyTo: string;
+}): Promise<SendGridResult> {
+  return send(params.apiKey, "send team email", "POST", "/v3/mail/send", {
+    from: { ...SENDER, name: params.fromName },
+    reply_to: { email: params.replyTo },
+    personalizations: [{ to: [{ email: params.to }] }],
+    subject: params.subject,
+    content: [{ type: "text/plain", value: params.text }],
   });
 }
 

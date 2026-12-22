@@ -4,6 +4,7 @@ import { trackEvent } from "@/lib/analytics";
 import PlatformNavbar from "@/components/PlatformNavbar";
 import Footer from "@/components/Footer";
 import FaqAccordion from "@/components/FaqAccordion";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { useSeo } from "@/hooks/useSeo";
 import { SectionLabel } from "@/components/LandingPrimitives";
 import {
@@ -14,11 +15,24 @@ import {
   FormSuccess,
   FormError,
 } from "@/components/FormControls";
-import { HS_SUPPORT_FORM_GUID, submitHubSpotForm } from "@/lib/hubspot";
-import { validateFields, hasErrors, focusFirstInvalid, type FieldErrors } from "@/lib/formValidation";
+import { FORM_CONSENT_TEXT, FORM_MAX_LENGTHS } from "@/lib/formContract";
+import {
+  TURNSTILE_FAILED_MESSAGE,
+  TURNSTILE_PENDING_MESSAGE,
+  submitForm,
+} from "@/lib/formsEndpoint";
+import { FORM_PATHS, buildSupportRequest, type SupportCategory } from "@/lib/formRequests";
+import { getVisitSource } from "@/lib/visitSource";
+import {
+  validateFields,
+  hasErrors,
+  focusFirstInvalid,
+  getInvalidEmailMessage,
+  type FieldErrors,
+} from "@/lib/formValidation";
 import { S3_ENDPOINT_HOST } from "@/lib/s3-endpoint";
 
-const CATEGORY_OPTIONS = [
+const CATEGORY_OPTIONS: { label: string; value: SupportCategory }[] = [
   { label: "Product issue", value: "PRODUCT_ISSUE" },
   { label: "Billing issue", value: "BILLING_ISSUE" },
   { label: "General inquiry", value: "GENERAL_INQUIRY" },
@@ -59,7 +73,11 @@ const Support = () => {
     company: "",
     content: "",
     categories: [] as string[],
+    extraDetails: "",
   });
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileFailed, setTurnstileFailed] = useState(false);
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -84,7 +102,10 @@ const Support = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const fieldErrors = validateFields<keyof typeof form>({
+    // React clears currentTarget once this handler first awaits.
+    const formElement = e.currentTarget;
+    setError(null);
+    const fieldErrors = validateFields<Exclude<keyof typeof form, "extraDetails">>({
       firstname: { value: form.firstname, required: true },
       lastname: { value: form.lastname },
       email: { value: form.email, required: true, email: true },
@@ -94,39 +115,41 @@ const Support = () => {
     });
     setErrors(fieldErrors);
     if (hasErrors(fieldErrors)) {
-      focusFirstInvalid(e.currentTarget);
+      focusFirstInvalid(formElement);
+      return;
+    }
+    if (!turnstileToken) {
+      // A failed check already shows its own message, and waiting won't help.
+      if (!turnstileFailed) setError(TURNSTILE_PENDING_MESSAGE.en);
       return;
     }
     setLoading(true);
-    setError(null);
 
-    const result = await submitHubSpotForm({
-      formGuid: HS_SUPPORT_FORM_GUID,
-      pageName: "Support",
-      fields: [
-        { objectTypeId: "0-1", name: "firstname", value: form.firstname },
-        { objectTypeId: "0-1", name: "lastname", value: form.lastname },
-        { objectTypeId: "0-1", name: "email", value: form.email },
-        { objectTypeId: "0-1", name: "company", value: form.company },
-        { objectTypeId: "0-5", name: "content", value: form.content },
-        { objectTypeId: "0-5", name: "hs_ticket_category", value: form.categories.join(";") },
-      ],
-      legalConsentOptions: {
-        consent: {
-          consentToProcess: true,
-          text: "By clicking submit, you consent to allow Fil One to store and process the information submitted.",
-        },
-      },
-    });
+    const result = await submitForm(
+      FORM_PATHS.support,
+      // This form has no "other communications" checkbox, so it never opts in.
+      buildSupportRequest({ ...form, marketingOptIn: false }, "en", turnstileToken, getVisitSource()),
+      "en",
+    );
 
     setLoading(false);
-    if (!result.ok) {
+    if ("invalidField" in result) {
+      // Refused before the spam check, so the token is still unspent.
+      setErrors({ [result.invalidField]: getInvalidEmailMessage() });
+      focusFirstInvalid(formElement);
+      return;
+    }
+    if ("error" in result) {
       setError(result.error);
+      // A token works once, so a retry needs a new one.
+      setTurnstileReset((n) => n + 1);
       return;
     }
     setSubmitted(true);
     trackEvent("Form Submit", { form: "support", page: window.location.pathname });
   };
+
+  const formError = error ?? (turnstileFailed ? TURNSTILE_FAILED_MESSAGE.en : null);
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-white">
@@ -190,6 +213,7 @@ const Support = () => {
                   label="First name"
                   required
                   type="text"
+                  maxLength={FORM_MAX_LENGTHS.firstName}
                   value={form.firstname}
                   onChange={set("firstname")}
                   placeholder="Jane"
@@ -198,6 +222,7 @@ const Support = () => {
                 <TextField
                   label="Last name"
                   type="text"
+                  maxLength={FORM_MAX_LENGTHS.lastName}
                   value={form.lastname}
                   onChange={set("lastname")}
                   placeholder="Smith"
@@ -210,6 +235,7 @@ const Support = () => {
                   label="Email"
                   required
                   type="email"
+                  maxLength={FORM_MAX_LENGTHS.email}
                   value={form.email}
                   onChange={set("email")}
                   placeholder="jane@acme.com"
@@ -218,6 +244,7 @@ const Support = () => {
                 <TextField
                   label="Company name"
                   type="text"
+                  maxLength={FORM_MAX_LENGTHS.company}
                   value={form.company}
                   onChange={set("company")}
                   placeholder="Acme Inc."
@@ -227,6 +254,7 @@ const Support = () => {
               <TextAreaField
                 label="Ticket description"
                 required
+                maxLength={FORM_MAX_LENGTHS.supportDescription}
                 value={form.content}
                 onChange={set("content")}
                 placeholder="Describe your issue or question…"
@@ -243,13 +271,30 @@ const Support = () => {
                 error={errors.categories}
               />
 
+              {/* Honeypot: kept off screen and out of the tab order, so only a
+                  bot that fills every input sets it. Its name matches nothing a
+                  browser or password manager fills in for a person. */}
+              <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+                <label>
+                  Extra details
+                  <input
+                    type="text"
+                    name="extraDetails"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={form.extraDetails}
+                    onChange={set("extraDetails")}
+                  />
+                </label>
+              </div>
+
               <div className="h-px w-full bg-black/[0.07]" />
 
               {/* Disclaimer */}
               <p className="font-sans font-normal text-[13px] leading-[1.7] text-zinc-500">
                 Fil One needs the contact information you provide to us to contact you about our products and services. You may unsubscribe from these communications at any time. For information on how to unsubscribe, as well as our privacy practices and commitment to protecting your privacy, please review our{" "}
                 <a href="/privacy" className="text-zinc-500 underline">Privacy Policy</a>.
-                {" "}By clicking submit, you consent to allow Fil One to store and process the information submitted.
+                {" "}{FORM_CONSENT_TEXT.en}
               </p>
 
               {/* Response time */}
@@ -261,11 +306,21 @@ const Support = () => {
               </div>
 
               {/* Submit */}
+              <TurnstileWidget
+                action={FORM_PATHS.support}
+                onToken={(token) => {
+                  setTurnstileToken(token);
+                  if (token) setTurnstileFailed(false);
+                }}
+                onFailure={() => setTurnstileFailed(true)}
+                resetSignal={turnstileReset}
+              />
+
               <div className="flex flex-col gap-2 pt-1">
                 <SubmitButton loading={loading}>
                   {loading ? "Submitting…" : "Submit"}
                 </SubmitButton>
-                {error && <FormError>{error}</FormError>}
+                {formError && <FormError>{formError}</FormError>}
               </div>
 
             </form>

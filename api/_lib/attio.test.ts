@@ -1,14 +1,15 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PersonFields } from "./attio.js";
 import {
   AttioRequestError,
   addListEntry,
   addPersonNote,
   assertPerson,
+  createListEntry,
   hasListEntry,
   splitName,
 } from "./attio.js";
-import type { PersonFields } from "./attio.js";
 
 const mockFetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
 
@@ -61,7 +62,7 @@ describe("assertPerson", () => {
       "any-key",
       person({
         attributes: { consentAt: "2026-12-09T12:00:00.000Z", marketingOptInAt: undefined },
-        firstValues: { name: "Ada Lovelace", attributes: { landingPage: "https://filone.com/any" } },
+        firstValues: { name: { firstName: "Ada", lastName: "Lovelace" }, attributes: { landingPage: "https://filone.com/any" } },
       }),
     );
 
@@ -81,14 +82,14 @@ describe("assertPerson", () => {
   });
 
   it("fills in the first values the person has none of, in one write", async () => {
-    answer(upsertedPerson({ name: [], referrer: [] }));
+    answer(upsertedPerson({ name: [], job_title: [] }));
 
     await assertPerson(
       "any-key",
       person({
         firstValues: {
-          name: "Ada Lovelace",
-          attributes: { referrer: "any-referrer", utmSource: "any-source", utmTerm: undefined },
+          name: { firstName: "Ada", lastName: "Lovelace" },
+          attributes: { jobTitle: "any-title", utmSource: "any-source", referrer: undefined },
         },
       }),
     );
@@ -100,7 +101,7 @@ describe("assertPerson", () => {
         data: {
           values: {
             name: [{ first_name: "Ada", last_name: "Lovelace", full_name: "Ada Lovelace" }],
-            referrer: "any-referrer",
+            job_title: "any-title",
             utm_source: "any-source",
           },
         },
@@ -109,14 +110,14 @@ describe("assertPerson", () => {
   });
 
   it("leaves the values the person already has alone", async () => {
-    answer(upsertedPerson({ name: anyStoredValue, referrer: anyStoredValue, utm_source: [] }));
+    answer(upsertedPerson({ name: anyStoredValue, job_title: anyStoredValue, utm_source: [] }));
 
     await assertPerson(
       "any-key",
       person({
         firstValues: {
-          name: "Ada Lovelace",
-          attributes: { referrer: "any-referrer", utmSource: "any-source" },
+          name: { firstName: "Ada", lastName: "Lovelace" },
+          attributes: { jobTitle: "any-title", utmSource: "any-source" },
         },
       }),
     );
@@ -130,7 +131,7 @@ describe("assertPerson", () => {
     await assertPerson(
       "any-key",
       person({
-        firstValues: { name: "Ada Lovelace", attributes: { landingPage: "https://filone.com/any" } },
+        firstValues: { name: { firstName: "Ada", lastName: "Lovelace" }, attributes: { landingPage: "https://filone.com/any" } },
       }),
     );
 
@@ -165,6 +166,32 @@ describe("assertPerson", () => {
 
     expect(error).toBeInstanceOf(AttioRequestError);
     expect(error).toMatchObject({ status: undefined });
+  });
+});
+
+describe("createListEntry", () => {
+  it("creates a new entry with the given values, leaving out the empty ones", async () => {
+    answer({ data: {} });
+
+    await createListEntry("any-key", "any-list", "any-record", {
+      any_text: "any-value",
+      any_select: ["any-option"],
+      any_empty: "",
+      any_empty_select: [],
+      any_absent: undefined,
+    });
+
+    expect(sentRequest()).toStrictEqual({
+      url: "https://api.attio.com/v2/lists/any-list/entries",
+      method: "POST",
+      body: {
+        data: {
+          parent_record_id: "any-record",
+          parent_object: "people",
+          entry_values: { any_text: "any-value", any_select: ["any-option"] },
+        },
+      },
+    });
   });
 });
 

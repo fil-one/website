@@ -12,8 +12,9 @@ import { Check, CaretDown } from "@phosphor-icons/react";
  * then pass each message as `error`. The field renders it inline and sets
  * `aria-invalid` + `aria-describedby`; `focusFirstInvalid` moves focus.
  *
- * Pair with `submitHubSpotForm` in `lib/hubspot`. Callers keep
- * `data-hs-do-not-collect="true"` on the `<form>` element itself.
+ * Pair with `submitForm` in `lib/formsEndpoint`. Callers keep
+ * `data-hs-do-not-collect="true"` on the `<form>` element itself, so the HubSpot
+ * tracking script does not collect the form.
  */
 
 /**
@@ -181,7 +182,7 @@ const useGroupA11y = (error: string | undefined) => {
 /**
  * Single-select custom radio group inside a labelled fieldset. Options are
  * plain strings, or `{ value, label }` when the submitted value must differ
- * from the visible label (e.g. a HubSpot enum kept with a hyphen).
+ * from the visible label (e.g. a value kept with a hyphen).
  */
 export const RadioField = ({
   legend,

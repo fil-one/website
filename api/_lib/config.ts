@@ -15,6 +15,12 @@
  */
 export const TURNSTILE_TESTING_SECRET = "1x0000000000000000000000000000000AA";
 
+/** The emails the forms send, each from its own SendGrid dynamic template. */
+export type SendGridTemplate = "encryptionBetaWaitlist" | "trustRequest" | "partnerApply" | "hostApply";
+
+/** Where the team hears about a submission unless FORMS_TEAM_EMAIL says otherwise. */
+export const DEFAULT_TEAM_EMAIL = "support@filone.com";
+
 export interface FormsConfig {
   isProduction: boolean;
   /** Undefined only in production with the variable missing, which refuses every form. */
@@ -25,12 +31,15 @@ export interface FormsConfig {
   sendGridApiKey: string | undefined;
   /** The SendGrid Marketing list opted-in people join. Without it nobody is added. */
   sendGridMarketingListId: string | undefined;
-  /** The SendGrid dynamic template of the waitlist confirmation. Without it none is sent. */
-  sendGridWaitlistTemplateId: string | undefined;
+  /** Each email's template ID. An email whose template is not set is not sent. */
+  sendGridTemplateIds: Record<SendGridTemplate, string | undefined>;
+  /** The inbox told about each lead form submission. */
+  teamEmail: string;
 }
 
 export function readFormsConfig(env: NodeJS.ProcessEnv = process.env): FormsConfig {
   const isProduction = env.VERCEL_ENV === "production";
+  const teamEmail = present(env.FORMS_TEAM_EMAIL) ?? DEFAULT_TEAM_EMAIL;
   const turnstileSecretKey =
     present(env.TURNSTILE_SECRET_KEY) ?? (isProduction ? undefined : TURNSTILE_TESTING_SECRET);
   // The testing secret passes every token, and preview URLs are public: with
@@ -42,7 +51,13 @@ export function readFormsConfig(env: NodeJS.ProcessEnv = process.env): FormsConf
       attioApiKey: undefined,
       sendGridApiKey: undefined,
       sendGridMarketingListId: undefined,
-      sendGridWaitlistTemplateId: undefined,
+      sendGridTemplateIds: {
+        encryptionBetaWaitlist: undefined,
+        trustRequest: undefined,
+        partnerApply: undefined,
+        hostApply: undefined,
+      },
+      teamEmail,
     };
   }
   return {
@@ -51,7 +66,13 @@ export function readFormsConfig(env: NodeJS.ProcessEnv = process.env): FormsConf
     attioApiKey: present(env.ATTIO_API_KEY),
     sendGridApiKey: present(env.SENDGRID_API_KEY),
     sendGridMarketingListId: present(env.SENDGRID_MARKETING_LIST_ID),
-    sendGridWaitlistTemplateId: present(env.SENDGRID_WAITLIST_TEMPLATE_ID),
+    sendGridTemplateIds: {
+      encryptionBetaWaitlist: present(env.SENDGRID_WAITLIST_TEMPLATE_ID),
+      trustRequest: present(env.SENDGRID_TRUST_REQUEST_TEMPLATE_ID),
+      partnerApply: present(env.SENDGRID_PARTNER_APPLY_TEMPLATE_ID),
+      hostApply: present(env.SENDGRID_HOST_APPLY_TEMPLATE_ID),
+    },
+    teamEmail,
   };
 }
 

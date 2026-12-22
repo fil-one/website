@@ -3,6 +3,7 @@ import { trackCtaClick, trackEvent } from "@/lib/analytics";
 import TextLink from "@/components/TextLink";
 import PlatformNavbar from "@/components/PlatformNavbar";
 import Footer from "@/components/Footer";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { useSeo } from "@/hooks/useSeo";
 import { SectionLabel } from "@/components/LandingPrimitives";
 import {
@@ -14,17 +15,30 @@ import {
   FormError,
 } from "@/components/FormControls";
 import {
-  HS_CONTACT_FORM_GUID,
-  HS_MARKETING_SUBSCRIPTION_TYPE_ID,
-  submitHubSpotForm,
-} from "@/lib/hubspot";
-import { validateFields, hasErrors, focusFirstInvalid, type FieldErrors } from "@/lib/formValidation";
+  FORM_CONSENT_TEXT,
+  FORM_MARKETING_OPT_IN_TEXT,
+  FORM_MAX_LENGTHS,
+} from "@/lib/formContract";
+import {
+  TURNSTILE_FAILED_MESSAGE,
+  TURNSTILE_PENDING_MESSAGE,
+  submitForm,
+} from "@/lib/formsEndpoint";
+import { FORM_PATHS, buildContactSalesRequest, type DataToStore } from "@/lib/formRequests";
+import { getVisitSource } from "@/lib/visitSource";
+import {
+  validateFields,
+  hasErrors,
+  focusFirstInvalid,
+  getInvalidEmailMessage,
+  type FieldErrors,
+} from "@/lib/formValidation";
 
 /** Partners have their own application; point them there before the sales form. */
 const PARTNER_APPLY_HREF = "/partners/apply";
 
-// Values are the HubSpot dropdown options (hyphenated); labels use en dashes.
-const DATA_OPTIONS = [
+// Values are what the forms endpoint accepts (hyphenated); labels use en dashes.
+const DATA_OPTIONS: { value: DataToStore; label: string }[] = [
   { value: "0-1 TB", label: "0–1 TB" },
   { value: "1-10 TB", label: "1–10 TB" },
   { value: "10-100 TB", label: "10–100 TB" },
@@ -44,14 +58,18 @@ const ContactSales = () => {
     company: "",
     email: "",
     dataStorage: "",
-    consent: false,
+    extraDetails: "",
+    marketingOptIn: false,
   });
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileFailed, setTurnstileFailed] = useState(false);
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<FieldErrors<ContactField>>({});
 
-  const set = (key: ContactField) => (
+  const set = (key: ContactField | "extraDetails") => (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -60,6 +78,9 @@ const ContactSales = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // React clears currentTarget once this handler first awaits.
+    const formElement = e.currentTarget;
+    setError(null);
     const fieldErrors = validateFields<ContactField>({
       firstname: { value: form.firstname, required: true },
       lastname: { value: form.lastname, required: true },
@@ -69,45 +90,40 @@ const ContactSales = () => {
     });
     setErrors(fieldErrors);
     if (hasErrors(fieldErrors)) {
-      focusFirstInvalid(e.currentTarget);
+      focusFirstInvalid(formElement);
+      return;
+    }
+    if (!turnstileToken) {
+      // A failed check already shows its own message, and waiting won't help.
+      if (!turnstileFailed) setError(TURNSTILE_PENDING_MESSAGE.en);
       return;
     }
     setLoading(true);
-    setError(null);
 
-    const result = await submitHubSpotForm({
-      formGuid: HS_CONTACT_FORM_GUID,
-      pageName: "Contact Sales",
-      fields: [
-        { objectTypeId: "0-1", name: "firstname", value: form.firstname },
-        { objectTypeId: "0-1", name: "lastname", value: form.lastname },
-        { objectTypeId: "0-1", name: "company", value: form.company },
-        { objectTypeId: "0-1", name: "email", value: form.email },
-        { objectTypeId: "0-1", name: "how_much_data_are_you_looking_to_store", value: form.dataStorage },
-      ],
-      legalConsentOptions: {
-        consent: {
-          consentToProcess: true,
-          text: "By clicking submit, you consent to allow Fil One to store and process the information submitted.",
-          communications: [
-            {
-              value: form.consent,
-              subscriptionTypeId: HS_MARKETING_SUBSCRIPTION_TYPE_ID,
-              text: "I agree to receive other communications from Fil One.",
-            },
-          ],
-        },
-      },
-    });
+    const result = await submitForm(
+      FORM_PATHS.contactSales,
+      buildContactSalesRequest(form, "en", turnstileToken, getVisitSource()),
+      "en",
+    );
 
     setLoading(false);
-    if (!result.ok) {
+    if ("invalidField" in result) {
+      // Refused before the spam check, so the token is still unspent.
+      setErrors({ [result.invalidField]: getInvalidEmailMessage() });
+      focusFirstInvalid(formElement);
+      return;
+    }
+    if ("error" in result) {
       setError(result.error);
+      // A token works once, so a retry needs a new one.
+      setTurnstileReset((n) => n + 1);
       return;
     }
     setSubmitted(true);
     trackEvent("Form Submit", { form: "contact-sales", page: window.location.pathname });
   };
+
+  const formError = error ?? (turnstileFailed ? TURNSTILE_FAILED_MESSAGE.en : null);
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-white">
@@ -151,6 +167,7 @@ const ContactSales = () => {
                   label="First name"
                   required
                   type="text"
+                  maxLength={FORM_MAX_LENGTHS.firstName}
                   value={form.firstname}
                   onChange={set("firstname")}
                   placeholder="Jane"
@@ -160,6 +177,7 @@ const ContactSales = () => {
                   label="Last name"
                   required
                   type="text"
+                  maxLength={FORM_MAX_LENGTHS.lastName}
                   value={form.lastname}
                   onChange={set("lastname")}
                   placeholder="Smith"
@@ -171,6 +189,7 @@ const ContactSales = () => {
                 label="Company name"
                 required
                 type="text"
+                maxLength={FORM_MAX_LENGTHS.company}
                 value={form.company}
                 onChange={set("company")}
                 placeholder="Acme Inc."
@@ -181,6 +200,7 @@ const ContactSales = () => {
                 label="Work email"
                 required
                 type="email"
+                maxLength={FORM_MAX_LENGTHS.email}
                 value={form.email}
                 onChange={set("email")}
                 placeholder="jane@acme.com"
@@ -200,6 +220,23 @@ const ContactSales = () => {
                 error={errors.dataStorage}
               />
 
+              {/* Honeypot: kept off screen and out of the tab order, so only a
+                  bot that fills every input sets it. Its name matches nothing a
+                  browser or password manager fills in for a person. */}
+              <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+                <label>
+                  Extra details
+                  <input
+                    type="text"
+                    name="extraDetails"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={form.extraDetails}
+                    onChange={set("extraDetails")}
+                  />
+                </label>
+              </div>
+
               <div className="h-px w-full bg-black/[0.07]" />
 
               {/* Consent text */}
@@ -208,24 +245,34 @@ const ContactSales = () => {
               </p>
 
               <Checkbox
-                checked={form.consent}
-                onChange={(checked) => setForm((f) => ({ ...f, consent: checked }))}
+                checked={form.marketingOptIn}
+                onChange={(checked) => setForm((f) => ({ ...f, marketingOptIn: checked }))}
               >
-                I agree to receive other communications from Fil One.
+                {FORM_MARKETING_OPT_IN_TEXT.en}
               </Checkbox>
 
               <p className="font-sans font-normal text-[12.5px] leading-[1.7] text-zinc-500">
                 You can unsubscribe at any time. For more information, review our{" "}
                 <a href="/privacy" className="text-zinc-500 underline">Privacy Policy</a>.
-                {" "}By clicking submit, you consent to allow Fil One to store and process the information submitted.
+                {" "}{FORM_CONSENT_TEXT.en}
               </p>
+
+              <TurnstileWidget
+                action={FORM_PATHS.contactSales}
+                onToken={(token) => {
+                  setTurnstileToken(token);
+                  if (token) setTurnstileFailed(false);
+                }}
+                onFailure={() => setTurnstileFailed(true)}
+                resetSignal={turnstileReset}
+              />
 
               {/* Submit */}
               <div className="flex flex-col gap-2 pt-1">
                 <SubmitButton loading={loading}>
                   {loading ? "Submitting…" : "Submit"}
                 </SubmitButton>
-                {error && <FormError>{error}</FormError>}
+                {formError && <FormError>{formError}</FormError>}
               </div>
 
             </form>

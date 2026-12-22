@@ -2,7 +2,7 @@ import { useState } from "react";
 import { trackEvent } from "@/lib/analytics";
 import PlatformNavbar from "@/components/PlatformNavbar";
 import Footer from "@/components/Footer";
-import { TURNSTILE_FAILED_MESSAGE, TurnstileWidget } from "@/components/TurnstileWidget";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { useSeo } from "@/hooks/useSeo";
 import {
   TextField,
@@ -19,6 +19,7 @@ import {
   submitWaitlist,
   type WaitlistFields,
 } from "@/lib/encryptionBetaWaitlist";
+import { TURNSTILE_FAILED_MESSAGE, TURNSTILE_PENDING_MESSAGE } from "@/lib/formsEndpoint";
 import { getVisitSource } from "@/lib/visitSource";
 import {
   validateFields,
@@ -77,7 +78,7 @@ const EncryptionBetaWaitlistPage = () => {
     }
     if (!turnstileToken) {
       // A failed check already shows its own message, and waiting won't help.
-      if (!turnstileFailed) setError("Wait for the spam check above to finish, then try again.");
+      if (!turnstileFailed) setError(TURNSTILE_PENDING_MESSAGE.en);
       return;
     }
 
@@ -106,7 +107,7 @@ const EncryptionBetaWaitlistPage = () => {
     });
   };
 
-  const formError = error ?? (turnstileFailed ? TURNSTILE_FAILED_MESSAGE : null);
+  const formError = error ?? (turnstileFailed ? TURNSTILE_FAILED_MESSAGE.en : null);
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-white">

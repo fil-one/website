@@ -40,8 +40,8 @@ const UTM_PARAMS = {
 
 /**
  * The lengths the forms endpoint accepts (FormSourceSchema in
- * api/_lib/encryptionBetaWaitlist.ts). A longer value would fail the whole
- * submission, so it is shortened here instead.
+ * api/_lib/formSubmission.ts). A longer value would fail the whole submission,
+ * so it is shortened here instead.
  */
 const MAX_URL_LENGTH = 2048;
 const MAX_UTM_LENGTH = 200;
