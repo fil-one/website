@@ -205,7 +205,7 @@ const Support = () => {
               Our team will review your request and get back to you shortly.
             </FormSuccess>
           ) : (
-            <form onSubmit={handleSubmit} data-hs-do-not-collect="true" className="flex flex-col gap-6" noValidate>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
 
               {/* First / Last name row */}
               <div className="grid grid-cols-2 gap-4">

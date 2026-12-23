@@ -133,7 +133,7 @@ const EncryptionBetaWaitlistPage = () => {
               We'll email {form.email} when the beta opens.
             </FormSuccess>
           ) : (
-            <form onSubmit={handleSubmit} data-hs-do-not-collect="true" className="flex flex-col gap-6" noValidate>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
 
               <TextField
                 label="Full name"

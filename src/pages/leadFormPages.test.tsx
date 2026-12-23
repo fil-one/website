@@ -197,10 +197,6 @@ describe.each(PAGES)("$name form", (page) => {
     delete window.turnstile;
   });
 
-  it("keeps HubSpot's form collector away from the form", () => {
-    expect(renderPage(page)).toHaveAttribute("data-hs-do-not-collect", "true");
-  });
-
   it("shows the consent text the endpoint records", () => {
     expect(renderPage(page)).toHaveTextContent(FORM_CONSENT_TEXT[page.lang]);
   });
