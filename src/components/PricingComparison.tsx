@@ -1,4 +1,3 @@
-import Table from "@/components/Table";
 import { bandedCost, type Competitor } from "@/lib/pricing";
 
 export type { Competitor };
@@ -12,7 +11,7 @@ interface PricingComparisonProps {
   /** TB of egress per month */
   egressTB: number;
   /**
-   * "light" (default): the site table on a white section. "dark": a rows-on-
+   * "light" (default): a table on a white section, cards on mobile. "dark": a rows-on-
    * navy layout for the SpaceCard calculator, where the Fil One row is a solid
    * brand bar.
    */
@@ -28,15 +27,13 @@ type ComparisonRow = Competitor & {
 
 const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-// Semantic classes shared by both light layouts (mobile cards + desktop table),
-// so the storage/egress colour rules live in exactly one place. Deliberately
-// restrained: neutral zinc for every figure (no green/red), with weight marking
-// the Fil One row and brand-600 reserved for its total.
-const storageClass = (r: ComparisonRow) =>
+// Deliberately restrained: neutral zinc for every figure (no green/red), with
+// weight marking the Fil One row and brand-600 reserved for its total.
+const costClass = (r: ComparisonRow) =>
   r.isFilOne ? "text-zinc-950 font-semibold" : "text-zinc-600 font-normal";
 
-const egressClass = (r: ComparisonRow) =>
-  r.isFilOne ? "text-zinc-950 font-semibold" : "text-zinc-600 font-normal";
+const totalClass = (r: ComparisonRow) =>
+  r.isFilOne ? "font-bold text-brand-600 md:font-semibold" : "font-bold text-zinc-950 md:font-normal md:text-zinc-600";
 
 const ProviderLabel = ({ row, className = "" }: { row: ComparisonRow; className?: string }) => (
   <div className={`flex items-center gap-2 flex-wrap${className ? ` ${className}` : ""}`}>
@@ -92,81 +89,78 @@ const DarkComparison = ({ rows }: { rows: ComparisonRow[] }) => (
   </div>
 );
 
+const LIGHT_COLUMNS = "md:grid-cols-[1.6fr_1fr_1fr_1fr]";
+
+interface CostCellProps {
+  label: string;
+  value: number;
+  valueClass: string;
+  isTotal?: boolean;
+}
+
+/** A cost with its column name, which shows on mobile where there is no header row. */
+const CostCell = ({ label, value, valueClass, isTotal = false }: CostCellProps) => (
+  <div
+    role="cell"
+    className={`flex items-center justify-between md:px-5 md:py-5 ${
+      isTotal ? "mt-1 border-t border-black/[0.07] pt-2 md:mt-0 md:border-t-0 md:text-body-lg" : "md:text-body"
+    }`}
+  >
+    <span className={`text-zinc-600 md:hidden${isTotal ? " font-semibold" : ""}`}>{label}</span>
+    <span className={valueClass}>{usd(value)}</span>
+  </div>
+);
+
+/**
+ * The light layout: one card per provider on mobile, one table from `md` up.
+ * Both are the same elements restyled, so each figure is in the page once. The
+ * roles are explicit because grid layout drops a real table's semantics.
+ */
+const LightComparison = ({ rows }: { rows: ComparisonRow[] }) => (
+  <div
+    role="table"
+    aria-label="Monthly cost by provider"
+    className="flex flex-col gap-3 font-sans md:gap-0 md:overflow-hidden md:rounded-2xl md:border md:border-black/[0.07] md:bg-white md:shadow-elevated"
+  >
+    <div role="row" className={`hidden border-b border-black/[0.07] md:grid ${LIGHT_COLUMNS}`}>
+      {["Provider", "Storage", "Egress", "Total / month"].map((h) => (
+        <div
+          key={h}
+          role="columnheader"
+          className="px-5 py-4 text-eyebrow font-medium uppercase tracking-[0.06em] text-zinc-600"
+        >
+          {h}
+        </div>
+      ))}
+    </div>
+    {rows.map((r) => (
+      <div
+        key={r.name}
+        role="row"
+        className={`flex flex-col gap-2 rounded-2xl border p-4 text-body-sm md:grid md:gap-0 md:rounded-none md:border-0 md:border-b md:border-black/[0.07] md:p-0 md:last:border-b-0 ${LIGHT_COLUMNS} ${
+          r.isFilOne ? "border-zinc-300 bg-zinc-50" : "border-black/[0.07] bg-white"
+        }`}
+      >
+        <div role="cell" className="mb-1 md:mb-0 md:px-5 md:py-5">
+          <ProviderLabel row={r} />
+        </div>
+        <CostCell label="Storage" value={r.storage} valueClass={costClass(r)} />
+        <CostCell label="Egress" value={r.egress} valueClass={costClass(r)} />
+        <CostCell label="Total / month" value={r.total} valueClass={totalClass(r)} isTotal />
+      </div>
+    ))}
+  </div>
+);
+
 /**
  * Provider cost comparison for the pricing calculator. Resolves each provider's
- * monthly storage/egress/total once, then renders stacked cards on mobile and a
- * <Table> on tablet/desktop from the same rows — so the pricing maths and the
- * conditional colour logic are never duplicated across the two responsive views.
+ * monthly storage/egress/total once and renders them, cheapest first, in the
+ * layout for the section's tone.
  */
 const PricingComparison = ({ competitors, storedTB, egressTB, tone = "light" }: PricingComparisonProps) => {
   const rows = resolveRows(competitors, storedTB, egressTB);
 
-  if (tone === "dark") return <DarkComparison rows={rows} />;
-
-  return (
-    <>
-      {/* Stacked cards on mobile */}
-      <div className="flex flex-col gap-3 md:hidden">
-        {rows.map((r) => (
-          <div
-            key={r.name}
-            className={`rounded-2xl p-4 font-sans ${
-              r.isFilOne ? "bg-zinc-50 border border-zinc-300" : "bg-white border border-black/[0.07]"
-            }`}
-          >
-            <ProviderLabel row={r} className="mb-3" />
-            <div className="grid grid-cols-2 gap-y-2 text-body-sm">
-              <span className="text-zinc-600">Storage</span>
-              <span className={`text-right ${storageClass(r)}`}>{usd(r.storage)}</span>
-              <span className="text-zinc-600">Egress</span>
-              <span className={`text-right ${egressClass(r)}`}>{usd(r.egress)}</span>
-              <span className="text-zinc-600 font-semibold pt-2 border-t border-black/[0.07] mt-1">Total / month</span>
-              <span
-                className={`text-right font-bold pt-2 border-t border-black/[0.07] mt-1 ${
-                  r.isFilOne ? "text-brand-600" : "text-zinc-950"
-                }`}
-              >
-                {usd(r.total)}
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Table on tablet / desktop */}
-      <Table className="hidden md:block">
-        <Table.Head>
-          <Table.Row>
-            {["Provider", "Storage", "Egress", "Total / month"].map((h) => (
-              <Table.HeadCell key={h}>{h}</Table.HeadCell>
-            ))}
-          </Table.Row>
-        </Table.Head>
-        <Table.Body>
-          {rows.map((r) => (
-            <Table.Row key={r.name} className={r.isFilOne ? "bg-zinc-50" : "bg-transparent"}>
-              <Table.Cell>
-                <ProviderLabel row={r} />
-              </Table.Cell>
-              <Table.Cell className={`text-body ${storageClass(r)}`}>{usd(r.storage)}</Table.Cell>
-              <Table.Cell className={`text-body ${egressClass(r)}`}>{usd(r.egress)}</Table.Cell>
-              <Table.Cell>
-                <span
-                  className={
-                    r.isFilOne
-                      ? "text-body-lg font-semibold text-brand-600"
-                      : "text-body-lg font-normal text-zinc-600"
-                  }
-                >
-                  {usd(r.total)}
-                </span>
-              </Table.Cell>
-            </Table.Row>
-          ))}
-        </Table.Body>
-      </Table>
-    </>
-  );
+  return tone === "dark" ? <DarkComparison rows={rows} /> : <LightComparison rows={rows} />;
 };
 
 export default PricingComparison;

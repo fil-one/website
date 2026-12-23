@@ -25,7 +25,7 @@ export {
   MONTHLY_MINIMUM_DISPLAY,
 } from "./pricing.constants.mjs";
 
-import { PRICE_PER_TB } from "./pricing.constants.mjs";
+import { BACKBLAZE_PRICE_PER_TB, PRICE_PER_TB, WASABI_PRICE_PER_TB } from "./pricing.constants.mjs";
 
 /**
  * One band of a tiered rate. `upToTB` is the cumulative ceiling of the band in
@@ -103,8 +103,8 @@ const AWS_EGRESS_TIERS: RateTier[] = [
  */
 export const COMPETITORS: Competitor[] = [
   { name: "Fil One",       region: null,        storagePricePerTB: PRICE_PER_TB, egressPricePerTB: 0,  isFilOne: true  },
-  { name: "Wasabi",        region: null,        storagePricePerTB: 7.99,         egressPricePerTB: 0,  isFilOne: false },
-  { name: "Backblaze B2",  region: null,        storagePricePerTB: 6.95,         egressPricePerTB: 10, freeEgressMultiplier: 3, isFilOne: false },
+  { name: "Wasabi",        region: null,        storagePricePerTB: WASABI_PRICE_PER_TB, egressPricePerTB: 0,  isFilOne: false },
+  { name: "Backblaze B2",  region: null,        storagePricePerTB: BACKBLAZE_PRICE_PER_TB, egressPricePerTB: 10, freeEgressMultiplier: 3, isFilOne: false },
   { name: "Cloudflare R2", region: null,        storagePricePerTB: 15,           egressPricePerTB: 0,  isFilOne: false },
   {
     name: "AWS S3",
