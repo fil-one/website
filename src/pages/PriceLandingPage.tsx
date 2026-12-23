@@ -83,7 +83,7 @@ const PriceLandingPage = () => {
                   >
                     {price}
                   </span>
-                  <span className="font-sans text-[13px] leading-none pb-1 text-zinc-500">
+                  <span className="font-sans text-[13px] leading-none pb-1 text-zinc-600">
                     /TB/month
                   </span>
                   <span className="sr-only">
