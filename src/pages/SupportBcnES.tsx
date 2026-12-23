@@ -48,7 +48,7 @@ const QUICK_LINKS = [
 const FAQS = [
   {
     q: "¿Puedo hacer público un bucket?",
-    a: "Actualmente no se admiten buckets públicos. Para compartir archivos concretos, puedes generar una URL prefirmada desde el panel o mediante la API de S3. Esto da acceso por tiempo limitado a un objeto específico sin hacer público todo el bucket.",
+    a: "Actualmente no se admiten buckets públicos. Para compartir archivos concretos, crea una URL prefirmada en la consola (solo en planes de pago) o con la API de S3. Esto da acceso por tiempo limitado a un objeto específico sin hacer público todo el bucket.",
   },
   {
     q: "¿Hay costes ocultos además del precio de almacenamiento?",
