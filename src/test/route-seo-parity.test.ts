@@ -69,3 +69,16 @@ describe("/lp/* campaign pages stay out of search", () => {
     expect(sitemap).toEqual(routePaths.filter((p) => !p.startsWith("/lp/")));
   });
 });
+
+describe("sitemap lastmod dates", () => {
+  // /blog takes its newest article's date at build time instead.
+  const dated = sitemapPaths(routePaths).filter((p) => p !== "/blog");
+
+  it.each(dated)("%s has a real, past lastmod date", (path) => {
+    const lastmod = ROUTE_META[path].lastmod ?? "";
+    expect(lastmod).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // toISOString round-trips only real calendar dates (2026-02-30 would not).
+    expect(new Date(lastmod).toISOString().slice(0, 10)).toBe(lastmod);
+    expect(new Date(lastmod).getTime()).toBeLessThanOrEqual(Date.now());
+  });
+});

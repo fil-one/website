@@ -12,6 +12,12 @@
  * Every route in src/routes.tsx (routeDefs) MUST have an entry here. The
  * route-parity test (src/test/route-seo-parity.test.ts) asserts this.
  *
+ * `lastmod` (YYYY-MM-DD) is the date the page's content last changed, for the
+ * sitemap. Update it when you change what a page says; leave it alone for styling
+ * or code changes, since search engines ignore dates that move for no reason.
+ * /lp/* pages are not in the sitemap and /blog uses its newest post's date, so
+ * neither has one.
+ *
  * Conventions: sentence case, "Page · Fil One" (home leads with the brand),
  * titles <= 60 chars, descriptions <= 160 chars, no em dashes. Any figure
  * derived from Fil One's price is computed from pricing.constants.mjs.
@@ -53,6 +59,7 @@ export const ROUTE_META = {
       "Ideas and practical guidance on object storage, AI infrastructure, and the cost of moving data at scale.",
   },
   "/": {
+    lastmod: "2026-10-28",
     title: "Fil One · S3 object storage built for the AI era",
     description:
       `S3-compatible object storage that lives where your data works. ${PRICE_PER_TB_MONTH}, no egress penalties, sovereign by design.`,
@@ -118,27 +125,33 @@ export const ROUTE_META = {
       `Almacenamiento de objetos compatible con S3 para equipos en Barcelona. Datos en la UE, sin comisiones de egress, a ${PRICE_PER_TB_SHORT}. Listo en minutos.`,
   },
   "/contact-sales": {
+    lastmod: "2026-12-21",
     title: "Talk to sales · Fil One",
     description:
       "Talk to the Fil One team about enterprise storage, pricing, and migration from AWS S3. We'll help you cut storage costs without changing your stack.",
   },
   "/support": {
+    lastmod: "2026-12-21",
     title: "Support · Fil One",
     description: "Get help with Fil One object storage. Contact our support team for technical questions, account issues, and migration assistance.",
   },
   "/terms": {
+    lastmod: "2026-10-28",
     title: "Terms of Use · Fil One",
     description: "Read the Fil One Terms of Use governing access to and use of the Fil One S3-compatible object storage service.",
   },
   "/privacy": {
+    lastmod: "2026-10-28",
     title: "Privacy Policy · Fil One",
     description: "Read the Fil One Privacy Policy to understand how we collect, use, and protect your data.",
   },
   "/aup": {
+    lastmod: "2026-11-10",
     title: "Acceptable Use Policy · Fil One",
     description: "Read the Fil One Acceptable Use Policy for permitted and prohibited uses of our S3-compatible object storage service.",
   },
   "/sla": {
+    lastmod: "2026-10-28",
     title: "Service Level Agreement · Fil One",
     description: "Read the Fil One Object Storage Service Level Agreement: uptime commitment, service credit tiers, and how to request credits.",
   },
@@ -161,56 +174,67 @@ export const ROUTE_META = {
 
   // ── Product / solutions / marketing pages ─────────────────────────────────
   "/pricing": {
+    lastmod: "2026-10-28",
     title: "Pricing · Fil One",
     description:
       `S3-compatible object storage at ${PRICE_PER_TB_MONTH} with no egress or per-request fees. Compare costs with AWS S3, Wasabi, Backblaze B2, and Cloudflare R2.`,
   },
   "/partners": {
+    lastmod: "2026-10-13",
     title: "Partners · Fil One",
     description:
       "Sell, build on or run Fil One storage. One partner program with four roles: channel, technology, managed service and data center.",
   },
   "/host": {
+    lastmod: "2026-10-13",
     title: "Host a zone · Fil One",
     description:
       "Extend your cloud and sell the storage. Fil One installs and runs S3 object storage in your data center, and you resell it under your own brand.",
   },
   "/host/apply": {
+    lastmod: "2026-12-21",
     title: "Talk to an engineer · Fil One",
     description:
       "Tell us about your GPU cloud and talk to our team about adding Fil One object storage in your own data center.",
   },
   "/partners/apply": {
+    lastmod: "2026-12-21",
     title: "Partner application · Fil One",
     description:
       "Apply to the Fil One partner program. Resell, integrate, or bundle S3-compatible cloud storage with your business.",
   },
   "/workloads": {
+    lastmod: "2026-10-28",
     title: "Bring a workload · Fil One",
     description:
       `Move finished checkpoints, data lakes, backups, footage and logs to Fil One at ${PRICE_PER_TB_MONTH}, and pull them back at multi-Gbps with no egress penalties.`,
   },
   "/brand": {
+    lastmod: "2026-12-09",
     title: "Brand kit · Fil One",
     description:
       "Download the Fil One logo and symbol as SVG or PNG, plus the brand color and fonts, for press, partner, and product materials.",
   },
   "/about": {
+    lastmod: "2026-10-05",
     title: "About · Fil One",
     description:
       "Fil One exists to put you back in control of your data. Learn who we are, why we built S3-compatible storage on Filecoin, and the principles behind it.",
   },
   "/trust": {
+    lastmod: "2026-11-10",
     title: "Trust center · Fil One",
     description:
       "How Fil One protects your data: cryptographic proof of storage, encryption by default, certified data centers, and an honest view of our compliance status.",
   },
   "/trust/request": {
+    lastmod: "2026-12-21",
     title: "Request security documents · Fil One",
     description:
       "Request Fil One security documents for your review, including our data processing agreement (DPA) and a Business Associate Agreement (BAA).",
   },
   "/waitlist/client-side-encryption": {
+    lastmod: "2026-12-22",
     title: "Client-side encryption beta waitlist · Fil One",
     description:
       "Join the waitlist for the Fil One client-side encryption beta: files encrypted on your machine before upload, with keys you hold.",
