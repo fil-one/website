@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { isSafeUrl, sanitizeHtml } from "./sanitizeHtml";
+import { isSafeSrcset, isSafeUrl, sanitizeHtml } from "./sanitizeHtml";
 
 describe("sanitizeHtml", () => {
   it("drops script, style and iframe elements with their contents", () => {
@@ -43,8 +43,23 @@ describe("sanitizeHtml", () => {
     ["first", "javascript:alert(1) 1x, /a.jpg 2x"],
     ["last", "/a.jpg 1x, javascript:alert(1) 2x"],
     ["last, after a candidate with no size", "/a.jpg, javascript:alert(1) 2x"],
+    ["first, with no size", "javascript:alert(1), /a.jpg 2x"],
+    ["last, after a comma in parentheses", "/a (, b)c,javascript:alert(1) 1x"],
+    ["last, after a non-breaking space", "\u00a0 /a,javascript:alert(1) 1x"],
   ])("drops a srcset whose %s image has an unsafe URL", (_position, srcset) => {
     expect(sanitizeHtml(`<img src="/a.jpg" srcset="${srcset}">`)).toBe('<img src="/a.jpg">');
+  });
+
+  it.each([
+    ["a comma inside a URL", "/w_720,q_80/a.jpg 720w, /b.jpg 1440w"],
+    ["no size", "/a.jpg, /b.jpg 2x"],
+    ["line breaks between images", "/a.jpg 1x,\n  /b.jpg 2x"],
+  ])("keeps a safe srcset with %s", (_label, srcset) => {
+    expect(sanitizeHtml(`<img srcset="${srcset}">`)).toBe(`<img srcset="${srcset}">`);
+  });
+
+  it("checks a long run of commas without slowing down", { timeout: 1000 }, () => {
+    expect(isSafeSrcset(`/a.jpg 1x${",".repeat(100_000)}`)).toBe(true);
   });
 
   it("forces noopener on target=_blank links", () => {

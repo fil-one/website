@@ -42,11 +42,44 @@ export const isSafeUrl = (value: string) => {
 };
 
 /**
- * True when every image a srcset lists has a safe URL. Candidates look like
- * "/a-800.jpg 800w, /a-1600.jpg 1600w"; a comma inside a URL is part of the URL.
+ * The URLs a browser would read from a srcset, following the HTML spec's parser.
+ * Candidates look like "/a-800.jpg 800w, /a-1600.jpg 1600w". A comma inside a URL is
+ * part of it, and a comma inside parentheses does not end a candidate. Whitespace is
+ * only the five ASCII characters: any other space belongs to the URL.
  */
+const getSrcsetUrls = (value: string) => {
+  const isSpace = (character: string) => "\t\n\f\r ".includes(character);
+  const urls: string[] = [];
+  let position = 0;
+
+  while (position < value.length) {
+    if (isSpace(value[position]) || value[position] === ",") {
+      position += 1;
+      continue;
+    }
+
+    const start = position;
+    while (position < value.length && !isSpace(value[position])) position += 1;
+    let end = position;
+    while (value[end - 1] === ",") end -= 1;
+    urls.push(value.slice(start, end));
+    // A trailing comma ends the candidate, so no size follows.
+    if (end < position) continue;
+
+    let isInParentheses = false;
+    while (position < value.length && (isInParentheses || value[position] !== ",")) {
+      if (value[position] === "(") isInParentheses = true;
+      if (value[position] === ")") isInParentheses = false;
+      position += 1;
+    }
+  }
+
+  return urls;
+};
+
+/** True when a srcset lists at least one image and all of them have a safe URL. */
 export const isSafeSrcset = (value: string) => {
-  const urls = Array.from(value.matchAll(/[\s,]*(\S*[^\s,])(?:,|\s+[^,]*(?:,|$)|$)/g), (match) => match[1]);
+  const urls = getSrcsetUrls(value);
   return urls.length > 0 && urls.every(isSafeUrl);
 };
 

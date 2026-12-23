@@ -35,8 +35,8 @@ const costClass = (r: ComparisonRow) =>
 const totalClass = (r: ComparisonRow) =>
   r.isFilOne ? "font-bold text-brand-600 md:font-semibold" : "font-bold text-zinc-950 md:font-normal md:text-zinc-600";
 
-const ProviderLabel = ({ row, className = "" }: { row: ComparisonRow; className?: string }) => (
-  <div className={`flex items-center gap-2 flex-wrap${className ? ` ${className}` : ""}`}>
+const ProviderLabel = ({ row }: { row: ComparisonRow }) => (
+  <div className="flex items-center gap-2 flex-wrap">
     <span className={`text-body-lg ${row.isFilOne ? "font-semibold" : "font-medium"} text-zinc-950`}>
       {row.name}
     </span>
@@ -89,7 +89,8 @@ const DarkComparison = ({ rows }: { rows: ComparisonRow[] }) => (
   </div>
 );
 
-const LIGHT_COLUMNS = "md:grid-cols-[1.6fr_1fr_1fr_1fr]";
+// Rows take their columns from the table, so they stay lined up at any text size.
+const LIGHT_ROW = "md:col-span-full md:grid md:grid-cols-subgrid";
 
 interface CostCellProps {
   label: string;
@@ -120,9 +121,9 @@ const LightComparison = ({ rows }: { rows: ComparisonRow[] }) => (
   <div
     role="table"
     aria-label="Monthly cost by provider"
-    className="flex flex-col gap-3 font-sans md:gap-0 md:overflow-hidden md:rounded-2xl md:border md:border-black/[0.07] md:bg-white md:shadow-elevated"
+    className="flex flex-col gap-3 font-sans md:grid md:grid-cols-[1.6fr_1fr_1fr_1fr] md:gap-0 md:overflow-x-auto md:rounded-2xl md:border md:border-black/[0.07] md:bg-white md:shadow-elevated"
   >
-    <div role="row" className={`hidden border-b border-black/[0.07] md:grid ${LIGHT_COLUMNS}`}>
+    <div role="row" className={`hidden border-b border-black/[0.07] ${LIGHT_ROW}`}>
       {["Provider", "Storage", "Egress", "Total / month"].map((h) => (
         <div
           key={h}
@@ -137,7 +138,7 @@ const LightComparison = ({ rows }: { rows: ComparisonRow[] }) => (
       <div
         key={r.name}
         role="row"
-        className={`flex flex-col gap-2 rounded-2xl border p-4 text-body-sm md:grid md:gap-0 md:rounded-none md:border-0 md:border-b md:border-black/[0.07] md:p-0 md:last:border-b-0 ${LIGHT_COLUMNS} ${
+        className={`flex flex-col gap-2 rounded-2xl border p-4 text-body-sm md:gap-0 md:rounded-none md:border-0 md:border-b md:border-black/[0.07] md:p-0 md:last:border-b-0 ${LIGHT_ROW} ${
           r.isFilOne ? "border-zinc-300 bg-zinc-50" : "border-black/[0.07] bg-white"
         }`}
       >
