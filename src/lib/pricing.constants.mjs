@@ -30,6 +30,14 @@ export const PRICE_PER_TB_SHORT = `${PRICE_DISPLAY}/TB`;
 export const PRICE_PER_TB_MONTH = `${PRICE_DISPLAY}/TB/month`;
 
 /**
+ * Competitor storage list rates, in USD per TB per month. They live here, not in
+ * pricing.ts, because the /lp/price description quotes them. Recheck them along
+ * with the other rates (see RATES_CHECKED_ON in pricing.ts).
+ */
+export const WASABI_PRICE_PER_TB = 7.99;
+export const BACKBLAZE_PRICE_PER_TB = 6.95;
+
+/**
  * Monthly account minimum, in USD. Billed from Stripe, not derived from the
  * per-TB rate, so the two can change independently.
  */

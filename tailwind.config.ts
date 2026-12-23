@@ -16,6 +16,15 @@ const brand = {
   DEFAULT: "#0090FF",
 };
 
+// Deep navy, hoisted for the same reason
+const navy = {
+  700: "#123255",
+  800: "#0D2847", // ✓
+  900: "#041525", // ✓
+  950: "#020D1A", // ✓
+  DEFAULT: "#041525",
+};
+
 export default {
   darkMode: ["class"],
   content: ["./pages/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}", "./src/**/*.{ts,tsx}"],
@@ -31,10 +40,10 @@ export default {
     extend: {
       fontFamily: {
         // Body text — matches `body { font-family }` in index.css and ~780 inline uses
-        sans: ["Funnel Sans", "sans-serif"],
+        sans: ["Funnel Sans", "Funnel Sans Fallback", "sans-serif"],
         // Display / headings — the @font-face family loaded in index.css (~200 inline uses)
-        display: ["Aspekta", "sans-serif"],
-        // Monospace — labels / code, loaded via Google Fonts in index.html
+        display: ["Aspekta", "Aspekta Fallback", "sans-serif"],
+        // Monospace: labels and code
         mono: ["DM Mono", "monospace"],
       },
       colors: {
@@ -115,13 +124,7 @@ export default {
         schematic: { DEFAULT: "#111A2E", node: "#1A2440" },
 
         // Deep navy — code blocks and dark sections
-        navy: {
-          700: "#123255",
-          800: "#0D2847", // ✓
-          900: "#041525", // ✓
-          950: "#020D1A", // ✓
-          DEFAULT: "#041525",
-        },
+        navy,
 
         // Semantic — success
         success: {
@@ -232,7 +235,7 @@ export default {
       // Repeated background gradients (usable as bg-hero-grid-mask, bg-dark-section…)
       backgroundImage: {
         // Dark navy CTA / section background (~45 uses)
-        "dark-section": "linear-gradient(135deg, #020D1A 0%, #0D2847 55%, #041525 100%)",
+        "dark-section": `linear-gradient(135deg, ${navy[950]} 0%, ${navy[800]} 55%, ${navy[900]} 100%)`,
         // Radial mask that fades the hero grid texture (~92 uses; apply via maskImage)
         "hero-grid-mask":
           "radial-gradient(ellipse 80% 65% at 50% 0%, black 0%, rgba(0,0,0,0.5) 40%, rgba(0,0,0,0.15) 65%, transparent 80%)",

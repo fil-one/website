@@ -10,6 +10,8 @@ export interface RouteMetaEntry {
   title?: string;
   description?: string;
   lang?: string;
+  /** Date the page's content last changed (YYYY-MM-DD), for the sitemap. */
+  lastmod?: string;
   jsonLd?: unknown[];
 }
 

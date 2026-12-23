@@ -1,9 +1,8 @@
 /**
  * Vite SSR prerender script.
  *
- * Replaces react-snap for production prerendering.  Unlike react-snap it uses
- * React's own renderToString instead of Puppeteer, so it works on Vercel (no
- * Chrome system libraries required).
+ * Uses React's own renderToString rather than a headless browser, so it works
+ * on Vercel (no Chrome system libraries required).
  *
  * Steps:
  *  1. Initialise a jsdom DOM environment (so third-party UI libs that call
@@ -376,9 +375,14 @@ async function prerender() {
   // Generated (not hand-maintained) so it can never drift from routes.tsx.
   // noindex routes (/lp/*) are left out: a sitemap should only list pages we
   // want indexed.
-  // Articles are listed with their publish date as lastmod.
+  // lastmod is the publish date for articles, the newest article's date for the
+  // blog index, and ROUTE_META's hand-kept date for every other page.
+  const newestArticle = ARTICLES.map((article) => article.date ?? "").sort().at(-1);
   const sitemapRoutes = [
-    ...sitemapPaths(ROUTES).map((route) => ({ route })),
+    ...sitemapPaths(ROUTES).map((route) => ({
+      route,
+      lastmod: route === "/blog" ? newestArticle : ROUTE_META[route]?.lastmod,
+    })),
     ...ARTICLES.map((article) => ({ route: article.path, lastmod: article.date })),
   ];
   writeFileSync(resolve(rootDir, "dist", "sitemap.xml"), buildSitemap(sitemapRoutes));

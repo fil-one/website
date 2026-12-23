@@ -14,6 +14,12 @@ import type { BlogPost, CoverStyle } from "@/types/blog";
  *    staying inside the system. Same post always renders the same cover.
  */
 
+/**
+ * Tailwind classes, so the colours are the site's tokens. `base` fills the
+ * background; the others set `color`, which the gradient stops read through
+ * `currentColor` because Tailwind has no stop-color utility. Class names are
+ * written out in full so Tailwind finds them.
+ */
 interface Palette {
   base: string;
   from: string;
@@ -21,14 +27,13 @@ interface Palette {
   accent: string;
 }
 
-/** Tokens from tailwind.config.ts, plus the warm pair used by the auth background. */
 const PALETTES: Record<string, Palette> = {
-  "ai-data": { base: "#09090B", from: "#0090FF", to: "#002E6B", accent: "#83EAFF" },
-  "backup-recovery": { base: "#041525", from: "#1EBFFF", to: "#0D2847", accent: "#1EBFFF" },
-  "storage-costs": { base: "#09090B", from: "#D49C24", to: "#BA411A", accent: "#D49C24" },
-  guides: { base: "#09090B", from: "#83EAFF", to: "#0070CC", accent: "#83EAFF" },
-  "product-updates": { base: "#09090B", from: "#0090FF", to: "#0055CC", accent: "#0090FF" },
-  company: { base: "#0D2847", from: "#0D2847", to: "#09090B", accent: "#0090FF" },
+  "ai-data": { base: "fill-zinc-950", from: "text-brand-500", to: "text-brand-900", accent: "text-aqua-300" },
+  "backup-recovery": { base: "fill-navy-900", from: "text-aqua-400", to: "text-navy-800", accent: "text-aqua-400" },
+  "storage-costs": { base: "fill-zinc-950", from: "text-warning-500", to: "text-warning-600", accent: "text-warning-500" },
+  guides: { base: "fill-zinc-950", from: "text-aqua-300", to: "text-brand-600", accent: "text-aqua-300" },
+  "product-updates": { base: "fill-zinc-950", from: "text-brand-500", to: "text-brand-700", accent: "text-brand-500" },
+  company: { base: "fill-navy-800", from: "text-navy-800", to: "text-zinc-950", accent: "text-brand-500" },
 };
 
 /** Palette for posts with no recognised category, keyed off the existing hash. */
@@ -301,7 +306,7 @@ const Field = ({ slug, phase, id }: { slug: string; phase: number; id: string })
     <g clipPath={`url(#${id}-frame)`}>
       <g
         opacity={0.1}
-        stroke="#FFFFFF"
+        className="stroke-white"
         strokeWidth={0.6}
         fill="none"
         vectorEffect="non-scaling-stroke"
@@ -340,12 +345,12 @@ const BlogCover = ({ post, priority = false }: { post: BlogPost; priority?: bool
     >
       <defs>
         <linearGradient id={`${id}-0`} {...gradients[0]}>
-          <stop offset="0" stopColor={palette.from} />
-          <stop offset="1" stopColor={palette.to} />
+          <stop offset="0" stopColor="currentColor" className={palette.from} />
+          <stop offset="1" stopColor="currentColor" className={palette.to} />
         </linearGradient>
         <linearGradient id={`${id}-1`} {...gradients[1]}>
-          <stop offset="0" stopColor={palette.accent} />
-          <stop offset="1" stopColor={palette.to} />
+          <stop offset="0" stopColor="currentColor" className={palette.accent} />
+          <stop offset="1" stopColor="currentColor" className={palette.to} />
         </linearGradient>
         {/*
           The filter region has to be generous: a blur of ~85 on a per-ellipse
@@ -363,7 +368,7 @@ const BlogCover = ({ post, priority = false }: { post: BlogPost; priority?: bool
         </clipPath>
       </defs>
 
-      <rect width={VIEW_W} height={VIEW_H} fill={palette.base} />
+      <rect width={VIEW_W} height={VIEW_H} className={palette.base} />
       {blobs.map((blob, index) => (
         <ellipse
           key={index}

@@ -23,7 +23,7 @@ const DROPPED_TAGS = new Set([
 
 const ALLOWED_ATTRIBUTES: Record<string, Set<string>> = {
   a: new Set(["href", "title", "target", "rel"]),
-  img: new Set(["src", "alt", "title", "width", "height", "loading"]),
+  img: new Set(["src", "srcset", "sizes", "alt", "title", "width", "height", "loading"]),
   td: new Set(["colspan", "rowspan"]),
   th: new Set(["colspan", "rowspan", "scope"]),
 };
@@ -41,6 +41,15 @@ export const isSafeUrl = (value: string) => {
   return /^(https?|mailto|tel)$/i.test(scheme[1]);
 };
 
+/**
+ * True when every image a srcset lists has a safe URL. Candidates look like
+ * "/a-800.jpg 800w, /a-1600.jpg 1600w"; a comma inside a URL is part of the URL.
+ */
+export const isSafeSrcset = (value: string) => {
+  const urls = Array.from(value.matchAll(/[\s,]*(\S*[^\s,])(?:,|\s+[^,]*(?:,|$)|$)/g), (match) => match[1]);
+  return urls.length > 0 && urls.every(isSafeUrl);
+};
+
 const sanitizeElement = (element: Element) => {
   const tag = element.tagName.toLowerCase();
   const allowed = ALLOWED_ATTRIBUTES[tag] ?? new Set<string>();
@@ -52,6 +61,9 @@ const sanitizeElement = (element: Element) => {
       continue;
     }
     if ((name === "href" || name === "src") && !isSafeUrl(attribute.value)) {
+      element.removeAttribute(attribute.name);
+    }
+    if (name === "srcset" && !isSafeSrcset(attribute.value)) {
       element.removeAttribute(attribute.name);
     }
   }

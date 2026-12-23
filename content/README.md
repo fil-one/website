@@ -21,6 +21,8 @@ The post, in Markdown.
 - `tags` are the blog's categories. A post with no `image` gets a generated
   cover in its first tag's colours.
 - Put images in `public/blog/<slug>/` and reference them from `/blog/<slug>/…`.
+- To serve smaller images on phones, write the image as HTML with `srcset` and `sizes`:
+  `<img src="/blog/<slug>/chart-1440.jpg" srcset="/blog/<slug>/chart-720.jpg 720w, /blog/<slug>/chart-1440.jpg 1440w" sizes="(min-width: 768px) 720px, 100vw" alt="…">`.
 - `draft: true` shows the post in `npm run dev` but leaves it out of production builds.
 - Don't rename a published post's file: that changes its URL.
 
