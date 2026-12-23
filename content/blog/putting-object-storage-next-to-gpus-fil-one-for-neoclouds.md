@@ -34,7 +34,7 @@ Fil One is S3-compatible object storage with one flat price: $5.99 per TB per mo
 - **Standard S3, in and out.** Existing SDKs, the AWS CLI, Terraform and rclone work as they are. Moving over means changing an endpoint URL, not rewriting code. There's no proprietary object format and no exit fee, so leaving costs nothing.
 - **A compatibility suite you can run yourself.** We publish the open-source S3 test suite we measure ourselves against, so you can point it at Fil One and see which operations pass.
 - **Controls compliance teams ask for.** Object Lock (WORM) with GOVERNANCE and COMPLIANCE retention modes, full object version history, encryption at rest (AES-256, SSE-S3), TLS on every request, and audit logging in beta.
-- **Access built for many tenants.** Least-privilege IAM, per-tenant API keys, passkey-first sign-in and strong-factor MFA.
+- **Access built for many tenants.** Team roles, API keys scoped to a bucket, passkey-first sign-in and strong-factor MFA.
 
 ## The egress meter goes to zero
 

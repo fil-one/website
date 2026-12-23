@@ -63,7 +63,7 @@ export const ROUTE_META = {
       "Ideas and practical guidance on object storage, AI infrastructure, and the cost of moving data at scale.",
   },
   "/": {
-    lastmod: "2026-10-28",
+    lastmod: "2026-12-23",
     title: "Fil One · S3 object storage built for the AI era",
     description:
       `S3-compatible object storage that lives where your data works. ${PRICE_PER_TB_MONTH}, no egress penalties, sovereign by design.`,
@@ -135,7 +135,7 @@ export const ROUTE_META = {
       "Talk to the Fil One team about enterprise storage, pricing, and migration from AWS S3. We'll help you cut storage costs without changing your stack.",
   },
   "/support": {
-    lastmod: "2026-12-21",
+    lastmod: "2026-12-23",
     title: "Support · Fil One",
     description: "Get help with Fil One object storage. Contact our support team for technical questions, account issues, and migration assistance.",
   },
@@ -178,7 +178,7 @@ export const ROUTE_META = {
 
   // ── Product / solutions / marketing pages ─────────────────────────────────
   "/pricing": {
-    lastmod: "2026-10-28",
+    lastmod: "2026-12-23",
     title: "Pricing · Fil One",
     description:
       `S3-compatible object storage at ${PRICE_PER_TB_MONTH} with no egress or per-request fees. Compare costs with AWS S3, Wasabi, Backblaze B2, and Cloudflare R2.`,
@@ -226,7 +226,7 @@ export const ROUTE_META = {
       "Fil One exists to put you back in control of your data. Learn who we are, why we built S3-compatible storage on Filecoin, and the principles behind it.",
   },
   "/trust": {
-    lastmod: "2026-11-10",
+    lastmod: "2026-12-23",
     title: "Trust center · Fil One",
     description:
       "How Fil One protects your data: cryptographic proof of storage, encryption by default, certified data centers, and an honest view of our compliance status.",

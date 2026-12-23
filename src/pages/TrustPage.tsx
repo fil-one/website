@@ -136,7 +136,7 @@ const FRAMEWORKS: Framework[] = [
     icon: SquaresFour,
     status: "progress",
     summary: "The US federal catalog of security and privacy controls, used by agencies and their vendors.",
-    points: ["Access control: scoped keys and bucket policies", "System integrity: object lock and versioning"],
+    points: ["Access control: scoped keys and team roles", "System integrity: object lock and versioning"],
     pending: "Control mapping available once complete",
   },
 ];

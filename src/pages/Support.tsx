@@ -47,7 +47,7 @@ const QUICK_LINKS = [
 const FAQS = [
   {
     q: "Can I make a bucket public?",
-    a: "Public buckets are not currently supported. To share individual files, you can generate a presigned URL from the dashboard or via the S3 API. This gives time-limited access to a specific object without making the entire bucket public.",
+    a: "Public buckets are not currently supported. To share individual files, create a presigned URL in the console (paid plans only) or with the S3 API. This gives time-limited access to a specific object without making the entire bucket public.",
   },
   {
     q: "Are there any hidden fees on top of the storage price?",

@@ -7,7 +7,7 @@ const FEATURES = [
   { icon: Plug,        title: "Drop-in S3 compatibility",     desc: "Same API, same SDKs, same tools. Point your existing workflow at our endpoint." },
   { icon: ArrowsOut,   title: "No egress penalties",             desc: "Reads are included, subject to reasonable use, so your bill stays flat no matter how busy the month." },
   { icon: ShieldCheck, title: "Eleven nines of durability",   desc: "Designed for 99.999999999% durability and monitored around the clock." },
-  { icon: Lock,        title: "Object Lock and versioning",   desc: "Compliance modes and retention periods keep every object protected." },
+  { icon: Lock,        title: "Object Lock and versioning",   desc: "Turn on Object Lock when you create a bucket to keep its objects from being deleted or overwritten." },
   { icon: SignOut,     title: "No lock-in",                   desc: "Leave whenever you want, no exit fees. Export everything with the standard S3 API." },
   { icon: Rocket,      title: "Up and running in minutes",    desc: "Generate access keys, point your tools at our endpoint, and start uploading." },
 ];

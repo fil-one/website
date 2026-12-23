@@ -248,7 +248,8 @@ Region-dependent:
 
 - CreateBucket and DeleteBucket work in `us-east-1`. In `eu-west-1`, create and
   delete buckets from the dashboard
-- CopyObject, object retention, and legal hold are confirmed in `us-east-1`
+- CopyObject, object retention, and legal hold work in both regions. Copying a
+  specific version is confirmed only in `us-east-1`
 
 The full, current list is in the
 [S3 compatibility reference](https://docs.filone.com/reference/s3-compatibility).

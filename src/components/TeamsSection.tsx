@@ -10,7 +10,7 @@ export const HOST_HREF = "/host";
 
 const ENTERPRISE_POINTS = [
   "Reserved capacity for 1, 3 or 5 years with SLAs",
-  "Role-based access, IAM and bucket policies, scoped keys",
+  "Role-based access for your team, keys scoped to a bucket",
   "Audit reports on request, migration guided by our team",
 ];
 
