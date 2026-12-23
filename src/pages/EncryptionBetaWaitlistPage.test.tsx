@@ -66,12 +66,6 @@ describe("EncryptionBetaWaitlistPage", () => {
     document.head.innerHTML = "";
   });
 
-  it("keeps HubSpot's form collector away from the form", () => {
-    const { container } = renderPage();
-
-    expect(container.querySelector("form")).toHaveAttribute("data-hs-do-not-collect", "true");
-  });
-
   it("asks the visitor to wait when they submit before the spam check finishes", () => {
     renderPage();
     fillIn();

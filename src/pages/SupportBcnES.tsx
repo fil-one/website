@@ -210,7 +210,7 @@ const SupportBcnES = () => {
               Nuestro equipo revisará tu solicitud y te responderá en breve.
             </FormSuccess>
           ) : (
-            <form onSubmit={handleSubmit} data-hs-do-not-collect="true" className="flex flex-col gap-6" noValidate>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
 
               {/* Nombre / Apellido */}
               <div className="grid grid-cols-2 gap-4">

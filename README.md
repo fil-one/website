@@ -89,7 +89,7 @@ Marketing forms post to Vercel functions on this origin, at `/api/forms/<form>`:
 - **Trust document request**: `/trust/request`
 - **Encryption beta waitlist**: `/waitlist/client-side-encryption`
 
-The shared client is `src/lib/formsEndpoint.ts`; each form's request body is built in `src/lib/formRequests.ts` (the waitlist's in `src/lib/encryptionBetaWaitlist.ts`). The endpoint refuses unknown keys, so a body must match its schema exactly. Every form renders `TurnstileWidget` with its own action (the same string as its path) and a hidden `extraDetails` honeypot input. Every `<form>` also needs `data-hs-do-not-collect="true"` for as long as `index.html` loads the HubSpot tracking script, or HubSpot collects the submission too.
+The shared client is `src/lib/formsEndpoint.ts`; each form's request body is built in `src/lib/formRequests.ts` (the waitlist's in `src/lib/encryptionBetaWaitlist.ts`). The endpoint refuses unknown keys, so a body must match its schema exactly. Every form renders `TurnstileWidget` with its own action (the same string as its path) and a hidden `extraDetails` honeypot input.
 
 The functions are in `api/forms/`: `[form].ts` serves the lead forms listed in `api/_lib/leadForms.ts`, and `encryption-beta-waitlist.ts` the waitlist. Their code is in `api/_lib/`, which Vercel doesn't deploy as functions, and tests sit beside it. Each submission is saved to Attio, the team gets an email about each lead form submission, the forms that send a follow-up do so from a SendGrid dynamic template, and a visitor who opts in joins the SendGrid Marketing list. `src/lib/formContract.ts` holds what the pages and functions share; it imports nothing, because the functions can't resolve the `@/` alias.
 

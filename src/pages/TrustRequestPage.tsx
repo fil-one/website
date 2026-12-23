@@ -167,7 +167,7 @@ const TrustRequestPage = () => {
               We'll send your documents to {form.email} within a few business days.
             </FormSuccess>
           ) : (
-            <form onSubmit={handleSubmit} data-hs-do-not-collect="true" className="flex flex-col gap-6" noValidate>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
 
               <CheckboxField
                 legend="Which documents do you need?"

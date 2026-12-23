@@ -1,15 +1,13 @@
 /**
  * Where a visitor came from, sent with every form so the lead's Attio record
- * says how they found Fil One. This replaces what the HubSpot tracking script
- * recorded for form submissions.
+ * says how they found Fil One.
  *
  * It describes the first page of the visit, not the page the form is on: a
  * visitor who arrives from a campaign link and then clicks through to a form
  * still counts as that campaign.
  *
  * It is held in memory, and kept in sessionStorage only once the visitor accepts
- * analytics cookies in CookieYes, the same consent HubSpot's tracking waits for
- * (index.html). Links between the site's pages load a new page, so without that
+ * analytics cookies in CookieYes. Links between the site's pages load a new page, so without that
  * consent the first page is forgotten at the first click. The page after it can
  * tell from its referrer, and reports no landing page or referrer: Attio keeps
  * the first value it gets, so a wrong one would stay. With consent, a new tab or

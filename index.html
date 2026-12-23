@@ -52,8 +52,7 @@
          scripts written into this file, so these only load once the matching
          CookieYes category is accepted (saved cookie on return visits, or the
          cookieyes_consent_update event when the visitor clicks the banner).
-           Unify intent tracking -> "advertisement"
-           HubSpot tracking -> "analytics" -->
+           Unify intent tracking -> "advertisement" -->
     <script>!function(){var e=["identify","page","startAutoPage","stopAutoPage","startAutoIdentify","stopAutoIdentify"];function t(o){return Object.assign([],e.reduce(function(r,n){return r[n]=function(){return o.push([n,[].slice.call(arguments)]),o},r},{}))}window.unify||(window.unify=t(window.unify)),window.unifyBrowser||(window.unifyBrowser=t(window.unifyBrowser))}();
     (function () {
       var loaded = {};
@@ -64,14 +63,6 @@
           n.src = "https://tag.unifyintent.com/v1/YAQn6DqaDp1t4jkXxVxH9x/script.js";
           n.setAttribute("data-api-key", "wk_9ePcXoiZ_5iXmeM1Mt5z4yeLPV4tmDyTkdgdJgjtZ");
           n.id = "unifytag";
-          (document.body || document.head).appendChild(n);
-        },
-        analytics: function () {
-          var n = document.createElement("script");
-          n.async = true;
-          n.defer = true;
-          n.src = "https://js.hs-scripts.com/51191454.js";
-          n.id = "hs-script-loader";
           (document.body || document.head).appendChild(n);
         }
       };

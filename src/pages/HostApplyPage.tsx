@@ -147,7 +147,7 @@ const NeocloudApplyPage = () => {
               We'll review your details and reach out within 2 business days.
             </FormSuccess>
           ) : (
-            <form onSubmit={handleSubmit} data-hs-do-not-collect="true" className="flex flex-col gap-6" noValidate>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
 
               <div className="grid grid-cols-2 gap-4">
                 <TextField label="First name" required type="text" placeholder="Jane" maxLength={FORM_MAX_LENGTHS.firstName} value={form.firstname} onChange={set("firstname")} error={errors.firstname} />
