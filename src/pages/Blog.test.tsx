@@ -79,9 +79,15 @@ describe("Blog index", () => {
     expect(shownPosts()).toEqual(posts(1, 13));
   });
 
-  it("returns to the first batch when the filter changes", () => {
+  it("returns to the first batch when the category changes", () => {
     loadMore();
     chooseCategory("Company");
+    expect(shownPosts()).toEqual(posts(1, 12));
+  });
+
+  it("returns to the first batch when the search changes", () => {
+    loadMore();
+    searchFor("post");
     expect(shownPosts()).toEqual(posts(1, 12));
   });
 
@@ -106,5 +112,10 @@ describe("Blog index", () => {
   it("announces how many posts match", () => {
     searchFor("egress");
     expect(screen.getByRole("status")).toHaveTextContent(/^1 post$/);
+  });
+
+  it("announces every match, including posts still behind Load more", () => {
+    chooseCategory("Company");
+    expect(screen.getByRole("status")).toHaveTextContent(/^16 posts$/);
   });
 });
