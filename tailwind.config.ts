@@ -40,10 +40,10 @@ export default {
     extend: {
       fontFamily: {
         // Body text — matches `body { font-family }` in index.css and ~780 inline uses
-        sans: ["Funnel Sans", "sans-serif"],
+        sans: ["Funnel Sans", "Funnel Sans Fallback", "sans-serif"],
         // Display / headings — the @font-face family loaded in index.css (~200 inline uses)
-        display: ["Aspekta", "sans-serif"],
-        // Monospace — labels / code, loaded via Google Fonts in index.html
+        display: ["Aspekta", "Aspekta Fallback", "sans-serif"],
+        // Monospace: labels and code
         mono: ["DM Mono", "monospace"],
       },
       colors: {
