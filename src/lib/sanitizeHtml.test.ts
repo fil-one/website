@@ -33,6 +33,20 @@ describe("sanitizeHtml", () => {
     expect(sanitizeHtml('<table><tr><td colspan="2">A</td></tr></table>')).toContain('colspan="2"');
   });
 
+  it("keeps srcset and sizes, so article images stay responsive", () => {
+    const image = '<img src="/a.jpg" srcset="/a-720.jpg 720w, /a-1440.jpg 1440w" sizes="100vw" alt="A">';
+    expect(sanitizeHtml(image)).toBe(image);
+  });
+
+  it.each([
+    ["only", "javascript:alert(1) 1x"],
+    ["first", "javascript:alert(1) 1x, /a.jpg 2x"],
+    ["last", "/a.jpg 1x, javascript:alert(1) 2x"],
+    ["last, after a candidate with no size", "/a.jpg, javascript:alert(1) 2x"],
+  ])("drops a srcset whose %s image has an unsafe URL", (_position, srcset) => {
+    expect(sanitizeHtml(`<img src="/a.jpg" srcset="${srcset}">`)).toBe('<img src="/a.jpg">');
+  });
+
   it("forces noopener on target=_blank links", () => {
     expect(sanitizeHtml('<a href="https://x" target="_blank">x</a>')).toContain('rel="noopener noreferrer"');
   });
