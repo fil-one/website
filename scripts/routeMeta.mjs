@@ -13,8 +13,10 @@
  * route-parity test (src/test/route-seo-parity.test.ts) asserts this.
  *
  * `lastmod` (YYYY-MM-DD) is the date the page's content last changed, for the
- * sitemap. Update it when you change what a page says; leave it alone for styling
- * or code changes, since search engines ignore dates that move for no reason.
+ * sitemap. Update it when you change what a page says, including copy in a shared
+ * component it uses; leave it alone for styling, link or code changes, since search
+ * engines ignore dates that move for no reason. Legal pages that show a "Last
+ * updated" date use that date.
  * /lp/* pages are not in the sitemap and /blog uses its newest post's date, so
  * neither has one.
  *
@@ -136,22 +138,22 @@ export const ROUTE_META = {
     description: "Get help with Fil One object storage. Contact our support team for technical questions, account issues, and migration assistance.",
   },
   "/terms": {
-    lastmod: "2026-10-28",
+    lastmod: "2026-03-03",
     title: "Terms of Use · Fil One",
     description: "Read the Fil One Terms of Use governing access to and use of the Fil One S3-compatible object storage service.",
   },
   "/privacy": {
-    lastmod: "2026-10-28",
+    lastmod: "2026-06-23",
     title: "Privacy Policy · Fil One",
     description: "Read the Fil One Privacy Policy to understand how we collect, use, and protect your data.",
   },
   "/aup": {
-    lastmod: "2026-11-10",
+    lastmod: "2026-11-02",
     title: "Acceptable Use Policy · Fil One",
     description: "Read the Fil One Acceptable Use Policy for permitted and prohibited uses of our S3-compatible object storage service.",
   },
   "/sla": {
-    lastmod: "2026-10-28",
+    lastmod: "2026-06-22",
     title: "Service Level Agreement · Fil One",
     description: "Read the Fil One Object Storage Service Level Agreement: uptime commitment, service credit tiers, and how to request credits.",
   },
@@ -204,7 +206,7 @@ export const ROUTE_META = {
       "Apply to the Fil One partner program. Resell, integrate, or bundle S3-compatible cloud storage with your business.",
   },
   "/workloads": {
-    lastmod: "2026-10-28",
+    lastmod: "2026-10-13",
     title: "Bring a workload · Fil One",
     description:
       `Move finished checkpoints, data lakes, backups, footage and logs to Fil One at ${PRICE_PER_TB_MONTH}, and pull them back at multi-Gbps with no egress penalties.`,

@@ -1,7 +1,10 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 import { routePaths } from "@/routes";
 // Pure data module shared with scripts/prerender.mjs (no side effects on import).
 import { ROUTE_META, isNoindexRoute, sitemapPaths } from "../../scripts/routeMeta.mjs";
+import { parseBlogPost } from "../../scripts/vite-plugin-blog.mjs";
 
 /**
  * Guards against the recurring "route manifest drift" bug (audit N3): routes.tsx,
@@ -71,14 +74,30 @@ describe("/lp/* campaign pages stay out of search", () => {
 });
 
 describe("sitemap lastmod dates", () => {
+  // Dates are entered in local time and read as UTC, so today's date can be up to a
+  // day ahead of the clock.
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
   // /blog takes its newest article's date at build time instead.
   const dated = sitemapPaths(routePaths).filter((p) => p !== "/blog");
 
-  it.each(dated)("%s has a real, past lastmod date", (path) => {
+  it.each(dated)("%s has a real lastmod date that is not in the future", (path) => {
     const lastmod = ROUTE_META[path].lastmod ?? "";
     expect(lastmod).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    // toISOString round-trips only real calendar dates (2026-02-30 would not).
-    expect(new Date(lastmod).toISOString().slice(0, 10)).toBe(lastmod);
-    expect(new Date(lastmod).getTime()).toBeLessThanOrEqual(Date.now());
+    // Date.parse rolls an impossible day over (2026-02-30) or returns NaN (month 13).
+    const time = Date.parse(lastmod);
+    expect(Number.isNaN(time) ? "not a date" : new Date(time).toISOString().slice(0, 10)).toBe(lastmod);
+    expect(lastmod <= tomorrow, `${lastmod} is in the future`).toBe(true);
+  });
+
+  const blogDir = resolve(process.cwd(), "content/blog");
+  const publishedPosts = readdirSync(blogDir)
+    .filter((file) => file.endsWith(".md"))
+    .map((file) => parseBlogPost(readFileSync(resolve(blogDir, file), "utf8"), resolve(blogDir, file)).meta)
+    .filter((meta) => !meta.draft);
+
+  it.each(publishedPosts)("blog post $slug has a date that is not in the future", ({ date }) => {
+    expect(date).toBeDefined();
+    expect(date!.slice(0, 10) <= tomorrow, `${date} is in the future`).toBe(true);
   });
 });

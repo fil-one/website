@@ -17,7 +17,8 @@ imageAlt: Chart of egress costs by provider
 The post, in Markdown.
 ```
 
-- `title` is required. Everything else is optional.
+- `title` is required. A published post also needs a `date` that is not in the
+  future, which the tests check. Everything else is optional.
 - `tags` are the blog's categories. A post with no `image` gets a generated
   cover in its first tag's colours.
 - Put images in `public/blog/<slug>/` and reference them from `/blog/<slug>/…`.
