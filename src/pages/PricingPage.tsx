@@ -67,7 +67,7 @@ const BILLING_FAQS: FaqItem[] = [
   {
     question: "How does reserved capacity work?",
     answer: (
-      <div className="flex flex-col gap-3 pb-5" style={{ fontFamily: "'Funnel Sans', sans-serif", fontWeight: 400, fontSize: 14, lineHeight: "1.65", color: "#71717A" }}>
+      <div className="flex flex-col gap-3 pb-5" style={{ fontFamily: "'Funnel Sans', 'Funnel Sans Fallback', sans-serif", fontWeight: 400, fontSize: 14, lineHeight: "1.65", color: "#71717A" }}>
         <p>
           Commit to a capacity for 1, 3 or 5 years and we price it for you, with capacity assurance and deployment SLAs, guided migration and invoicing. Everything in Pay as you go is included.{" "}
           <a href={SALES_HREF} className="faq-link">Talk to sales</a> and we will put a quote together.
@@ -78,7 +78,7 @@ const BILLING_FAQS: FaqItem[] = [
   {
     question: "How can I pay?",
     answer: (
-      <div className="flex flex-col gap-3 pb-5" style={{ fontFamily: "'Funnel Sans', sans-serif", fontWeight: 400, fontSize: 14, lineHeight: "1.65", color: "#71717A" }}>
+      <div className="flex flex-col gap-3 pb-5" style={{ fontFamily: "'Funnel Sans', 'Funnel Sans Fallback', sans-serif", fontWeight: 400, fontSize: 14, lineHeight: "1.65", color: "#71717A" }}>
         <p>
           Pay as you go is billed monthly in USD. Reserved capacity is invoiced. We do not currently accept FIL; if paying in FIL is a hard requirement,{" "}
           <a href={SALES_HREF} className="faq-link">get in touch</a> and we can explore options depending on your storage volume.
